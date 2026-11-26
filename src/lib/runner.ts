@@ -1,0 +1,161 @@
+import { mkdir, writeFile, rename } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { active, newTaskId, type Task, type ActiveTask } from './state';
+
+// 动态导入 .mjs 文件
+async function getChecks() {
+  return import('./checks.mjs') as any;
+}
+
+async function getProviders() {
+  return import('./providers.mjs') as any;
+}
+
+const output = resolve(process.env.LLM_CHECK_OUTPUT ?? 'output');
+const maxConcurrentChannels = Math.max(1, Math.min(50, Number(process.env.MAX_CONCURRENT_CHANNELS ?? 3)));
+
+export const reportPath = (id: string) => resolve(output, id.slice(0, 8), id, 'report.json');
+
+function redact(value: any, secrets: string[]): any {
+  if (typeof value === 'string') {
+    for (const secret of secrets) value = value.replaceAll(secret, '[REDACTED]');
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(entry => redact(entry, secrets));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+      secrets.includes(key) ? '[REDACTED]' : key,
+      /^(?:authorization|proxy-authorization|x-api-key|x-goog-api-key|api[-_]?key|access[-_]?token|cookie|set-cookie)$/i.test(key)
+        ? '[REDACTED]' : redact(entry, secrets),
+    ]));
+  }
+  return value;
+}
+
+function safeReport(task: Task, secrets: string[], includeBodies = false): any {
+  const clean = (value: any) => redact(value, secrets);
+  return {
+    ...task,
+    reports: task.reports.map(report => ({
+      ...report,
+      id: clean(report.id),
+      model: clean(report.model),
+      comparisonModel: clean((report as any).comparisonModel),
+      checks: Object.fromEntries(Object.entries(report.checks).map(([id, check]) =>
+        [id, { ...check, detail: clean(check.detail) }])),
+      tokens: report.tokens.map((token: any) => ({ ...token, error: clean(token.error) })),
+      exchanges: report.exchanges.map(({ request, response, ...exchange }: any) => ({
+        ...exchange,
+        id: clean(exchange.id),
+        error: clean(exchange.error),
+        ...(includeBodies && { request: clean(request), response: clean(response) }),
+      })),
+    })),
+  };
+}
+
+export async function runTask(
+  task: Task,
+  targets: any[],
+  secrets: string[],
+  cancelSignal = { cancelled: false }
+) {
+  const { runTarget, compareTokens } = await getChecks();
+
+  try {
+    let next = 0;
+    const workers = Array.from({ length: Math.min(maxConcurrentChannels, targets.length) }, async () => {
+      while (next < targets.length && !cancelSignal.cancelled) {
+        const i = next++;
+        const report = task.reports[i];
+        try {
+          await runTarget(targets[i], task.selectedTests, report, () => {
+            task.updatedAt = new Date().toISOString();
+          }, cancelSignal);
+        } catch {
+          report.state = 'error';
+          (report as any).error = '执行中断，详见已有请求记录';
+        }
+      }
+    });
+
+    await Promise.all(workers);
+
+    if (cancelSignal.cancelled) {
+      task.state = 'cancelled';
+      task.error = '任务已被用户取消';
+    } else {
+      task.state = 'complete';
+    }
+
+    compareTokens(task.reports);
+
+    const completed = { ...task, updatedAt: new Date().toISOString() };
+    const path = reportPath(task.id);
+    await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    await writeFile(path + '.tmp', JSON.stringify(safeReport(completed, secrets, true), null, 2), { mode: 0o600 });
+    await rename(path + '.tmp', path);
+    active.delete(task.id);
+  } catch (err) {
+    console.error('Task failed:', err);
+    const failed = {
+      ...task,
+      state: 'error' as const,
+      error: '报告保存失败，请检查输出目录权限',
+      updatedAt: new Date().toISOString(),
+    };
+    active.set(task.id, { task: safeReport(failed, secrets) as Task, secrets: [], cancelSignal });
+    setTimeout(() => active.delete(task.id), 600_000);
+  }
+}
+
+export function parseChannel(channel: any, index: number, providers: any) {
+  const field = `渠道 ${index + 1}`;
+  if (!channel || typeof channel !== 'object' || Array.isArray(channel) ||
+      typeof channel.id !== 'string' || !/^[\p{L}\p{N} ._-]{1,64}$/u.test(channel.id.trim()) ||
+      typeof channel.provider !== 'string' || !Object.hasOwn(providers, channel.provider) ||
+      typeof channel.model !== 'string' || !channel.model.trim() || channel.model.length > 200) {
+    throw new Error(`${field}需填写有效的名称、协议和模型`);
+  }
+  const id = channel.id.trim();
+  const model = channel.model.trim();
+  const key = typeof channel.apiKey === 'string' ? channel.apiKey.trim() : '';
+  if (!key || key.length > 2048 || !/^[!-~]+$/.test(key)) {
+    throw new Error(`${field}需填写有效的 API Key`);
+  }
+
+  let endpoint: string;
+  if (channel.endpoint?.trim()) {
+    const userEndpoint = channel.endpoint.trim();
+    const defaultEndpoint = providers[channel.provider].endpoint;
+    const defaultPath = new URL(defaultEndpoint.replace('{model}', 'MODEL_PLACEHOLDER')).pathname
+      .replace('MODEL_PLACEHOLDER', '{model}');
+    try {
+      const userUrl = new URL(userEndpoint.replace('{model}', 'MODEL_PLACEHOLDER'));
+      endpoint = (userUrl.pathname === '/' || userUrl.pathname === '')
+        ? `${userUrl.origin}${defaultPath}`
+        : userEndpoint;
+    } catch {
+      throw new Error(`${field}的端点 URL 格式无效`);
+    }
+  } else {
+    endpoint = providers[channel.provider].endpoint;
+  }
+
+  const timeoutMs = channel.timeoutMs ?? 150_000;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 600_000) {
+    throw new Error('timeoutMs 超出范围');
+  }
+
+  return {
+    id, provider: channel.provider, model,
+    comparisonModel: channel.comparisonModel?.trim(),
+    key, endpoint, timeoutMs,
+    baseline: channel.baseline,
+    thinking: channel.thinking,
+    tools: channel.tools,
+    cache: channel.cache,
+  };
+}
+
+export { newTaskId, safeReport, redact };

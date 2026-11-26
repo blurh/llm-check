@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Check · 供应商测试</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <div class="shell masthead">
+      <a href="/">LLM Check</a>
+      <span>供应商测试台</span>
+      <a href="/history" class="nav-link">查看历史 →</a>
+    </div>
+  </header>
+  <main class="shell workspace">
+    <aside aria-labelledby="setup-title">
+      <h1 id="setup-title">测试配置</h1>
+      <form id="run-form" method="post" autocomplete="off">
+        <fieldset>
+          <legend>渠道与模型</legend>
+          <div id="channels"></div>
+          <button id="add-channel" type="button" class="secondary" disabled>添加渠道</button>
+        </fieldset>
+        <fieldset class="test-selection">
+          <legend>测试项</legend>
+          <label class="select-all"><input id="select-all" type="checkbox" disabled> 全选</label>
+          <fieldset class="test-group">
+            <legend>能力测试</legend>
+            <div id="feature-tests" class="test-list"></div>
+          </fieldset>
+          <fieldset class="test-group">
+            <legend>Token 消耗</legend>
+            <div id="token-tests" class="test-list"></div>
+          </fieldset>
+        </fieldset>
+        <div class="actions"><button type="submit" disabled>开始测试</button></div>
+      </form>
+    </aside>
+    <section id="results" aria-labelledby="results-title">
+      <div class="section-bar">
+        <h2 id="results-title">测试结果一览</h2>
+        <div class="action-buttons">
+          <button id="cancel" type="button" hidden>取消任务</button>
+          <a id="download" hidden>下载 JSON</a>
+        </div>
+      </div>
+      <p id="notice" role="status" aria-live="polite"></p>
+      <p id="result-empty">填写渠道并勾选测试项，开始后可在这里查看结果。</p>
+      <div id="summary"></div>
+      <div id="details"></div>
+    </section>
+  </main>
+  <template id="channel-template">
+    <fieldset class="channel">
+      <legend></legend>
+      <div class="channel-fields">
+        <label>渠道名称<input name="id" required maxlength="64"></label>
+        <label>协议
+          <select name="provider">
+            <option value="claude">Claude Messages</option>
+            <option value="gemini">Gemini GenerateContent</option>
+            <option value="openai">OpenAI Responses</option>
+          </select>
+        </label>
+        <label>模型 ID<input name="model" required maxlength="200" spellcheck="false"></label>
+        <label>API Key<input name="apiKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false"></label>
+        <label class="wide">API 端点（选填）<input name="endpoint" type="url" placeholder="留空使用官方地址，或只填域名自动补全路径" spellcheck="false"></label>
+      </div>
+      <details class="advanced">
+        <summary>高级设置</summary>
+        <div class="channel-fields">
+          <label>对比模型名称<input name="comparisonModel" placeholder="默认使用模型 ID"></label>
+          <label>请求超时（秒）<input name="timeout" type="number" min="1" max="600" placeholder="150"></label>
+          <label class="wide">Thinking 配置（JSON 对象）<input name="thinkingConfig" spellcheck="false"></label>
+          <label>短文本 Token 基线<input name="short" type="number" min="0" step="1"></label>
+          <label>长文本 Token 基线<input name="long" type="number" min="0" step="1"></label>
+          <label>工具调用 Token 基线<input name="toolsBaseline" type="number" min="0" step="1"></label>
+          <div class="wide checks">
+            <label><input name="thinking" type="checkbox" checked> Thinking</label>
+            <label><input name="tools" type="checkbox" checked> 工具调用</label>
+            <label><input name="cache" type="checkbox" checked> 缓存</label>
+          </div>
+        </div>
+      </details>
+      <button type="button" class="remove-channel secondary">移除渠道</button>
+    </fieldset>
+  </template>
+</body>
+</html>

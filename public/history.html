@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>测试历史 · LLM Check</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .history-stats {
+      display: flex;
+      gap: 24px;
+      color: #4a5b70;
+      font-size: 14px;
+    }
+    .history-stats strong {
+      color: #172332;
+      font-weight: 650;
+    }
+    .history-actions {
+      display: flex;
+      gap: 12px;
+    }
+    .history-actions a,
+    .history-actions button {
+      color: #174e80;
+      font-weight: 650;
+      text-decoration: none;
+      padding: 7px 12px;
+      border: 1px solid #aebccd;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+      font: inherit;
+    }
+    .history-actions a:hover,
+    .history-actions button:hover {
+      background: #f8f9fb;
+    }
+    .history-table {
+      overflow-x: auto;
+      border: 1px solid #d8e0eb;
+      border-radius: 8px;
+      background: white;
+    }
+    .history-table table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    .history-table th,
+    .history-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e4eaf2;
+      text-align: left;
+    }
+    .history-table th {
+      background: #edf2f8;
+      font-weight: 650;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    .history-table th:hover {
+      background: #e4eaf2;
+    }
+    .history-table th.sortable::after {
+      content: ' ↕';
+      opacity: 0.3;
+    }
+    .history-table th.sort-asc::after {
+      content: ' ↑';
+      opacity: 1;
+    }
+    .history-table th.sort-desc::after {
+      content: ' ↓';
+      opacity: 1;
+    }
+    .history-table tbody tr:hover {
+      background: #f8f9fb;
+    }
+    .history-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+    .task-link {
+      color: #174e80;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .task-link:hover {
+      text-decoration: underline;
+    }
+    .download-btn {
+      color: #174e80;
+      text-decoration: none;
+      font-size: 13px;
+      padding: 4px 8px;
+      border: 1px solid #aebccd;
+      border-radius: 4px;
+      background: white;
+      display: inline-block;
+    }
+    .download-btn:hover {
+      background: #f0f4f8;
+    }
+    .empty-state {
+      padding: 48px 24px;
+      text-align: center;
+      color: #41536a;
+      border: 1px solid #d8e0eb;
+      border-radius: 10px;
+      background: white;
+    }
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.3;
+    }
+    .loading {
+      text-align: center;
+      padding: 48px;
+      color: #41536a;
+    }
+    .error {
+      padding: 24px;
+      border: 1px solid #f5c6cb;
+      border-radius: 8px;
+      background: #f8d7da;
+      color: #721c24;
+    }
+    .time {
+      white-space: nowrap;
+      color: #4a5b70;
+      font-size: 13px;
+    }
+    .channels {
+      max-width: 300px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #4a5b70;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <h1>LLM Check · 测试历史</h1>
+      <p>查看所有历史测试记录</p>
+    </header>
+    <main>
+      <div class="history-header">
+        <div>
+          <h2>测试记录</h2>
+          <div class="history-stats">
+            <div>总计: <strong id="total-count">-</strong></div>
+            <div>已完成: <strong id="complete-count">-</strong></div>
+            <div>已取消: <strong id="cancelled-count">-</strong></div>
+          </div>
+        </div>
+        <div class="history-actions">
+          <button id="refresh">刷新</button>
+          <a href="/">← 返回首页</a>
+        </div>
+      </div>
+
+      <div id="loading" class="loading">
+        加载历史记录中...
+      </div>
+
+      <div id="error" class="error" hidden></div>
+
+      <div id="empty" class="empty-state" hidden>
+        <div class="empty-state-icon">📋</div>
+        <p>还没有测试记录</p>
+        <p><a href="/" class="task-link">开始第一次测试 →</a></p>
+      </div>
+
+      <div id="history-container" hidden></div>
+    </main>
+  </div>
+  <script src="history.js"></script>
+</body>
+</html>
