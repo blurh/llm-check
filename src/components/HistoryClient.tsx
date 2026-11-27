@@ -4,11 +4,13 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Layout, Table, Tag, Button, Typography,
-  Space, Statistic, Row, Col, message,
+  Space, Statistic, Row, Col, message, Dropdown,
 } from 'antd';
 import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
+import type { MenuProps } from 'antd';
 import { getHistory } from '@/lib/api';
+import { toJson, toCsv, toMarkdown, toHtml, downloadBlob } from '@/lib/export';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -43,6 +45,33 @@ export default function HistoryClient() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [msgApi, contextHolder] = message.useMessage();
+
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  const handleDownload = async (recordId: string, format: string) => {
+    setDownloading(`${recordId}-${format}`);
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(recordId)}/report`);
+      if (!res.ok) { msgApi.error('获取报告失败'); return; }
+      const data = await res.json();
+      const base = `llm-check-${recordId}`;
+      if (format === 'json') { downloadBlob(toJson(data), `${base}.json`, 'application/json'); msgApi.info('JSON 格式可通过主页"导入结果"按钮重新加载'); }
+      else if (format === 'csv') downloadBlob(toCsv(data), `${base}.csv`, 'text/csv;charset=utf-8');
+      else if (format === 'md') downloadBlob(toMarkdown(data), `${base}.md`, 'text/markdown');
+      else if (format === 'html') downloadBlob(toHtml(data), `${base}.html`, 'text/html');
+    } catch (err: any) {
+      msgApi.error(`下载失败: ${err.message}`);
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  const exportMenuItems = (recordId: string): MenuProps['items'] => [
+    { key: 'json', label: 'JSON（可导入）' },
+    { key: 'csv', label: 'CSV（Excel）' },
+    { key: 'md', label: 'Markdown' },
+    { key: 'html', label: 'HTML（可视化）' },
+  ].map(item => ({ ...item, onClick: () => handleDownload(recordId, item.key) }));
 
   const load = async () => {
     setLoading(true);
@@ -103,16 +132,20 @@ export default function HistoryClient() {
       render: formatSize,
     },
     {
-      title: '操作', key: 'actions', width: 90,
+      title: '操作', key: 'actions', width: 120,
       render: (_, record) => (
-        <Button
-          size="small"
-          icon={<DownloadOutlined />}
-          href={`/api/runs/${encodeURIComponent(record.id)}/report`}
-          download={`llm-check-${record.id}.json`}
+        <Dropdown
+          menu={{ items: exportMenuItems(record.id) }}
+          placement="bottomRight"
         >
-          下载
-        </Button>
+          <Button
+            size="small"
+            icon={<DownloadOutlined />}
+            loading={downloading?.startsWith(record.id)}
+          >
+            下载
+          </Button>
+        </Dropdown>
       ),
     },
   ];

@@ -40,6 +40,7 @@ function safeReport(task: Task, secrets: string[], includeBodies = false): any {
       ...report,
       id: clean(report.id),
       model: clean(report.model),
+      endpoint: (report as any).endpoint,
       comparisonModel: clean((report as any).comparisonModel),
       checks: Object.fromEntries(Object.entries(report.checks).map(([id, check]) =>
         [id, { ...check, detail: clean(check.detail) }])),

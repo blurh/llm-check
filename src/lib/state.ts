@@ -9,6 +9,7 @@ export interface TaskReport {
   id: string;
   provider: string;
   model: string;
+  endpoint?: string;
   comparisonModel?: string;
   state: 'queued' | 'running' | 'complete' | 'error' | 'cancelled';
   checks: Record<string, { status: string; detail: string | null }>;

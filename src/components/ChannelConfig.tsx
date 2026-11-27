@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, Form, Input, Button, Space, Select, AutoComplete, message, Collapse, InputNumber, Typography } from 'antd';
-import { DeleteOutlined, ReloadOutlined, CloseCircleOutlined } from '@ant-design/icons';
+import { Card, Form, Input, Button, Space, Select, message, Collapse, InputNumber, Typography } from 'antd';
+import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import type { Channel } from '@/lib/api';
 import protocols from '@/config/protocols';
 
@@ -42,7 +42,7 @@ export default function ChannelConfig({
     onChange(index, {
       ...channel,
       provider: value,
-      model: protocol?.models[0] || channel.model,
+      models: protocol?.models.slice(0, 1) ?? [],
     });
   };
 
@@ -104,9 +104,10 @@ export default function ChannelConfig({
 
         <Form.Item label="模型" style={{ marginBottom: 8 }}>
           <Space.Compact style={{ width: '100%' }}>
-            <AutoComplete
-              value={channel.model}
-              onChange={(value) => handleChange('model', value)}
+            <Select
+              mode="tags"
+              value={channel.models}
+              onChange={(value: string[]) => onChange(index, { ...channel, models: value })}
               options={models.map(m => ({
                 label: (
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }} title={m}>
@@ -116,20 +117,12 @@ export default function ChannelConfig({
                 ),
                 value: m,
               }))}
-              placeholder="选择或输入模型 ID"
+              placeholder="选择或输入模型 ID，回车确认"
               filterOption={(input, option) =>
                 (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
               }
               style={{ flex: 1 }}
-            >
-              <Input
-                suffix={
-                  channel.model
-                    ? <CloseCircleOutlined style={{ color: '#ccc', cursor: 'pointer' }} onClick={() => handleChange('model', '')} />
-                    : <span />
-                }
-              />
-            </AutoComplete>
+            />
             <Button icon={<ReloadOutlined />} loading={loadingModels} onClick={handleLoadModels} title="从 API 加载模型列表">
               加载
             </Button>

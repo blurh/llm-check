@@ -17,8 +17,8 @@ export async function POST(request: Request) {
     return problem(400, 'JSON 格式错误');
   }
 
-  if (!Array.isArray(input?.channels) || !input.channels.length || input.channels.length > 20) {
-    return problem(400, '请填写 1 至 20 个渠道');
+  if (!Array.isArray(input?.channels) || !input.channels.length || input.channels.length > 100) {
+    return problem(400, '请填写 1 至 100 个渠道');
   }
 
   const selected: string[] = Array.isArray(input.selectedTests) ? input.selectedTests : allTests;
@@ -56,6 +56,7 @@ export async function POST(request: Request) {
       id: t.id,
       provider: t.provider,
       model: t.model,
+      endpoint: t.endpoint,
       comparisonModel: t.comparisonModel ?? t.model,
       state: 'queued' as const,
       checks: {},

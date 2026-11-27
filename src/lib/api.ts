@@ -7,7 +7,7 @@ export interface Config {
 export interface Channel {
   id?: string;
   provider: string;
-  model: string;
+  models: string[];
   apiKey: string;
   endpoint?: string;
   comparisonModel?: string;
@@ -16,8 +16,17 @@ export interface Channel {
   baseline?: Record<string, number>;
 }
 
+export interface ChannelRequest {
+  id: string;
+  provider: string;
+  model: string;
+  apiKey: string;
+  endpoint?: string;
+  baseline?: Record<string, number>;
+}
+
 export interface TestConfig {
-  channels: Channel[];
+  channels: ChannelRequest[];
   selectedTests: string[];
 }
 
