@@ -257,6 +257,8 @@ export default function HomeClient() {
     reader.onload = (evt) => {
       try {
         const data = JSON.parse(evt.target?.result as string);
+        // 生成新 id，避免导入文件携带攻击性 id
+        data.id = `imported_${Date.now()}`;
         setResult(data);
         msgApi.success('报告已导入');
       } catch {

@@ -4,9 +4,9 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Layout, Table, Tag, Button, Typography,
-  Space, Statistic, Row, Col, message, Dropdown,
+  Space, Statistic, Row, Col, message, Dropdown, Popconfirm,
 } from 'antd';
-import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined, DeleteOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import { getHistory } from '@/lib/api';
@@ -46,7 +46,23 @@ export default function HistoryClient() {
   const [loading, setLoading] = useState(false);
   const [msgApi, contextHolder] = message.useMessage();
 
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
+
+  const handleDelete = async (recordId: string) => {
+    setDeleting(recordId);
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(recordId)}`, { method: 'DELETE' });
+      const body = await res.json();
+      if (!res.ok) { msgApi.error(body.error ?? '删除失败'); return; }
+      setData(prev => prev.filter(r => r.id !== recordId));
+      msgApi.success('已删除');
+    } catch (err: any) {
+      msgApi.error(`删除失败: ${err.message}`);
+    } finally {
+      setDeleting(null);
+    }
+  };
 
   const handleDownload = async (recordId: string, format: string) => {
     setDownloading(`${recordId}-${format}`);
@@ -132,20 +148,37 @@ export default function HistoryClient() {
       render: formatSize,
     },
     {
-      title: '操作', key: 'actions', width: 120,
+      title: '操作', key: 'actions', width: 160,
       render: (_, record) => (
-        <Dropdown
-          menu={{ items: exportMenuItems(record.id) }}
-          placement="bottomRight"
-        >
-          <Button
-            size="small"
-            icon={<DownloadOutlined />}
-            loading={downloading?.startsWith(record.id)}
+        <Space size="small">
+          <Dropdown
+            menu={{ items: exportMenuItems(record.id) }}
+            placement="bottomRight"
           >
-            下载
-          </Button>
-        </Dropdown>
+            <Button
+              size="small"
+              icon={<DownloadOutlined />}
+              loading={downloading?.startsWith(record.id)}
+            >
+              下载
+            </Button>
+          </Dropdown>
+          <Popconfirm
+            title="确认删除"
+            description="将永久删除该报告，无法恢复"
+            okText="删除"
+            cancelText="取消"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => handleDelete(record.id)}
+          >
+            <Button
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              loading={deleting === record.id}
+            />
+          </Popconfirm>
+        </Space>
       ),
     },
   ];
