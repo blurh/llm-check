@@ -2,6 +2,7 @@ export interface ProtocolConfig {
   id: string;
   name: string;
   models: string[];
+  modelPrefixes: string[];
 }
 
 /**
@@ -10,41 +11,45 @@ export interface ProtocolConfig {
  */
 const protocols: ProtocolConfig[] = [
   {
-    id: 'claude',
-    name: 'Claude',
+    id: "claude",
+    name: "Claude",
+    modelPrefixes: ["claude-"],
     models: [
-      'claude-opus-5',
-      'claude-opus-5-5',
-      'claude-3-5-sonnet-20241022',
-      'claude-3-5-haiku-20241022',
-      'claude-3-opus-20240229',
+      "claude-opus-5",
+      "claude-opus-5-5",
+      "claude-3-5-sonnet-20241022",
+      "claude-3-5-haiku-20241022",
+      "claude-3-opus-20240229",
     ],
   },
   {
-    id: 'openai',
-    name: 'OpenAI',
+    id: "openai",
+    name: "OpenAI",
+    modelPrefixes: ["gpt-", "o1-", "o3-", "o4-", "chatgpt-"],
     models: [
-      'gpt-4o',
-      'gpt-4o-mini',
-      'gpt-4-turbo',
-      'gpt-3.5-turbo',
+      "gpt-4o",
+      "gpt-4o-mini",
+      "gpt-4-turbo",
+      "gpt-3.5-turbo",
     ],
   },
   {
-    id: 'gemini',
-    name: 'Gemini',
+    id: "gemini",
+    name: "Gemini",
+    modelPrefixes: ["gemini-"],
     models: [
-      'gemini-2.0-flash',
-      'gemini-1.5-pro',
-      'gemini-1.5-flash',
+      "gemini-2.0-flash",
+      "gemini-1.5-pro",
+      "gemini-1.5-flash",
     ],
   },
   {
-    id: 'openai-legacy',
-    name: 'OpenAI Legacy',
+    id: "openai-legacy",
+    name: "OpenAI Legacy",
+    modelPrefixes: ["gpt-", "text-", "davinci", "curie", "babbage", "ada"],
     models: [
-      'gpt-4',
-      'gpt-4-32k',
+      "gpt-4",
+      "gpt-4-32k",
     ],
   },
 ];

@@ -106,13 +106,12 @@ export default function HomeClient() {
       try {
         const report = await getTestResult(taskIdParam);
         setResult(report);
-        // 从报告中还原渠道配置（不含 apiKey）
-        if (Array.isArray(report?.reports) && report.reports.length > 0) {
-          // 按渠道名分组，多模型合并
+        // 只在本地没有保存的渠道配置时才从报告还原渠道
+        const hasSaved = !!localStorage.getItem(CHANNELS_STORAGE_KEY);
+        if (!hasSaved && Array.isArray(report?.reports) && report.reports.length > 0) {
           const channelMap = new Map<string, { provider: string; models: string[]; endpoint: string }>();
           for (const r of report.reports) {
             const name: string = r.id ?? '渠道 1';
-            // 若名称以 " (model)" 结尾说明是展开后的，提取原始名称
             const match = name.match(/^(.+) \(([^)]+)\)$/);
             const baseName = match ? match[1] : name;
             const model: string = r.model ?? '';
@@ -130,7 +129,6 @@ export default function HomeClient() {
             endpoint: cfg.endpoint,
           }));
           setChannels(restored);
-          saveChannels(restored);
         }
       } catch { /* 静默忽略 */ }
     })();

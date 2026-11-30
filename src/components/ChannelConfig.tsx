@@ -1,4 +1,5 @@
 'use client';
+import React from 'react';
 
 import { useState, useEffect } from 'react';
 import { Card, Form, Input, Button, Space, Select, message, Collapse, InputNumber, Typography } from 'antd';
@@ -25,6 +26,7 @@ export default function ChannelConfig({
 }: ChannelConfigProps) {
   const [models, setModels] = useState<string[]>([]);
   const [fetchedModels, setFetchedModels] = useState<Set<string>>(new Set());
+  const [fetchedGroups, setFetchedGroups] = useState<{ matched: string[]; other: string[] } | null>(null);
   const [loadingModels, setLoadingModels] = useState(false);
   const [msgApi, contextHolder] = message.useMessage();
 
@@ -39,10 +41,24 @@ export default function ChannelConfig({
 
   const handleProtocolChange = (value: string) => {
     const protocol = protocols.find(p => p.id === value);
+    const presets = protocol?.models ?? [];
+    const prefixes = protocol?.modelPrefixes ?? [];
+    const matchFn = (m: string) => prefixes.some(px => m.toLowerCase().startsWith(px.toLowerCase()));
+    // 合并预设和已拉取的模型
+    const fetched = [...fetchedModels];
+    const all = [...new Set([...fetched, ...presets])].sort((a, b) => a.localeCompare(b));
+    setModels(all);
+    // 按新协议前缀重新分组（保留已拉取的模型）
+    if (fetched.length > 0) {
+      setFetchedGroups({
+        matched: fetched.filter(matchFn),
+        other: fetched.filter(m => !matchFn(m)),
+      });
+    }
     onChange(index, {
       ...channel,
       provider: value,
-      models: protocol?.models.slice(0, 1) ?? [],
+      models: presets.slice(0, 1),
     });
   };
 
@@ -63,10 +79,16 @@ export default function ChannelConfig({
       if (!res.ok) { msgApi.error(body.error ?? '加载失败'); return; }
       const fetched: string[] = body.models ?? [];
       setFetchedModels(new Set(fetched));
+      // 按协议前缀分组
+      const protocol = protocols.find(p => p.id === channel.provider);
+      const prefixes = protocol?.modelPrefixes ?? [];
+      const matchFn = (m: string) => prefixes.some(px => m.toLowerCase().startsWith(px.toLowerCase()));
       setModels(prev => {
-        const merged = [...new Set([...fetched, ...prev])];
-        return merged.sort((a, b) => a.localeCompare(b));
+        const presets = protocols.find(p => p.id === channel.provider)?.models ?? [];
+        const all = [...new Set([...fetched, ...prev, ...presets])];
+        return all.sort((a, b) => a.localeCompare(b));
       });
+      setFetchedGroups({ matched: fetched.filter(matchFn), other: fetched.filter(m => !matchFn(m)) });
       msgApi.success(`已加载 ${fetched.length} 个模型`);
     } catch (err: any) {
       msgApi.error(`请求失败: ${err.message}`);
@@ -104,25 +126,48 @@ export default function ChannelConfig({
 
         <Form.Item label="模型" style={{ marginBottom: 8 }}>
           <Space.Compact style={{ width: '100%' }}>
-            <Select
-              mode="tags"
-              value={channel.models}
-              onChange={(value: string[]) => onChange(index, { ...channel, models: value })}
-              options={models.map(m => ({
+            {(() => {
+              const presetOptions = models.filter(m => !fetchedModels.has(m)).map(m => ({ label: m as React.ReactNode, value: m }));
+              const mkOption = (m: string, tag?: React.ReactNode) => ({
                 label: (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }} title={m}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }} title={m}>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m}</span>
-                    {fetchedModels.has(m) && <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span>}
+                    {tag}
                   </div>
-                ),
+                ) as React.ReactNode,
                 value: m,
-              }))}
-              placeholder="选择或输入模型 ID，回车确认"
-              filterOption={(input, option) =>
-                (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
-              }
-              style={{ flex: 1 }}
-            />
+              });
+              const groupedOptions = fetchedGroups ? [
+                ...(fetchedGroups.matched.length > 0 ? [{
+                  label: <span style={{ fontSize: 11, color: '#888' }}>符合协议</span> as React.ReactNode,
+                  options: [...fetchedGroups.matched].sort((a, b) => a.localeCompare(b)).map(m =>
+                    mkOption(m, <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span>)),
+                }] : []),
+                ...(fetchedGroups.other.length > 0 ? [{
+                  label: <span style={{ fontSize: 11, color: '#faad14' }}>命名不符合协议</span> as React.ReactNode,
+                  options: [...fetchedGroups.other].sort((a, b) => a.localeCompare(b)).map(m =>
+                    mkOption(m, <span style={{ color: '#faad14', fontSize: 11, flexShrink: 0 }}>API</span>)),
+                }] : []),
+                ...(presetOptions.length > 0 ? [{
+                  label: <span style={{ fontSize: 11, color: '#888' }}>预设</span> as React.ReactNode,
+                  options: presetOptions,
+                }] : []),
+              ] : null;
+              return (
+                <Select
+                  mode="tags"
+                  value={channel.models}
+                  onChange={(value: string[]) => onChange(index, { ...channel, models: value })}
+                  options={(groupedOptions ?? models.map(m => mkOption(m,
+                    fetchedModels.has(m) ? <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span> : undefined))) as any}
+                  placeholder="选择或输入模型 ID，回车确认"
+                  filterOption={(input, option) =>
+                    (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
+                  }
+                  style={{ flex: 1 }}
+                />
+              );
+            })()}
             <Button icon={<ReloadOutlined />} loading={loadingModels} onClick={handleLoadModels} title="从 API 加载模型列表">
               加载
             </Button>

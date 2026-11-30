@@ -84,10 +84,18 @@ export async function runTarget(target, selectedTests, report, onChange, cancelS
   }
 
   await check('connectivity', async () => {
-    const { error, reply, durationMs } = await call('connectivity', provider.user('Reply with a short greeting.'));
+    const { error, reply, durationMs, body, status } = await call('connectivity', provider.user('Reply with a short greeting.'));
     if (error) {
       report._aborted = true;
-      return fail(error);
+      // 提取响应体中的错误详情
+      let detail = error;
+      if (body && typeof body === 'object') {
+        const msg = body?.error?.message ?? body?.error ?? body?.message;
+        if (typeof msg === 'string' && msg.trim()) detail = `${error} · ${msg.slice(0, 200)}`;
+      } else if (typeof body === 'string' && body.trim()) {
+        detail = `${error} · ${body.slice(0, 200)}`;
+      }
+      return fail(detail);
     }
     if (!reply.text.trim()) {
       report._aborted = true;
