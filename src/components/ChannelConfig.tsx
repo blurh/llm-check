@@ -32,7 +32,7 @@ export default function ChannelConfig({
 
   useEffect(() => {
     const protocol = protocols.find(p => p.id === channel.provider);
-    setModels(protocol?.models || []);
+    setModels([...(protocol?.models || [])].sort((a, b) => a.localeCompare(b)));
   }, [channel.provider]);
 
   const handleChange = (field: keyof Channel, value: string) => {

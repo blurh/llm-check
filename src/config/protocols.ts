@@ -3,6 +3,7 @@ export interface ProtocolConfig {
   name: string;
   models: string[];
   modelPrefixes: string[];
+  type?: 'text' | 'image';
 }
 
 /**
@@ -23,6 +24,16 @@ const protocols: ProtocolConfig[] = [
     ],
   },
   {
+    id: "gemini",
+    name: "Gemini",
+    modelPrefixes: ["gemini-"],
+    models: [
+      "gemini-2.0-flash",
+      "gemini-1.5-pro",
+      "gemini-1.5-flash",
+    ],
+  },
+  {
     id: "openai",
     name: "OpenAI",
     modelPrefixes: ["gpt-", "o1-", "o3-", "o4-", "chatgpt-"],
@@ -34,14 +45,11 @@ const protocols: ProtocolConfig[] = [
     ],
   },
   {
-    id: "gemini",
-    name: "Gemini",
-    modelPrefixes: ["gemini-"],
-    models: [
-      "gemini-2.0-flash",
-      "gemini-1.5-pro",
-      "gemini-1.5-flash",
-    ],
+    id: "openai-image",
+    name: "OpenAI Images",
+    type: "image",
+    modelPrefixes: ["dall-e", "gpt-image"],
+    models: ["dall-e-3", "dall-e-2", "gpt-image-1"],
   },
   {
     id: "openai-legacy",

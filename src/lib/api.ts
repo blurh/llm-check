@@ -1,7 +1,10 @@
 export interface Config {
   featureCases: Array<[string, string]>;
+  textFeatureCases: Array<[string, string]>;
+  t2iFeatureCases: Array<[string, string]>;
   tokenCases: Array<[string, string]>;
   testDescriptions: Record<string, { name: string; purpose: string; what: string }>;
+  defaultOffCases: string[];
 }
 
 export interface Channel {

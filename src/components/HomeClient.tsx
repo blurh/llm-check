@@ -16,8 +16,7 @@ import ChannelConfig from '@/components/ChannelConfig';
 import TestSelection from '@/components/TestSelection';
 import ResultTable from '@/components/ResultTable';
 import protocols from '@/config/protocols';
-import {
-  getConfig, startTest, getTaskStatus, cancelTask, getTestResult,
+import { getConfig, startTest, getTaskStatus, cancelTask, getTestResult,
   type Config, type Channel, type TaskStatus,
 } from '@/lib/api';
 
@@ -78,7 +77,8 @@ export default function HomeClient() {
           ...cfg.featureCases.map(([id]) => id),
           ...cfg.tokenCases.map(([id]) => id),
         ];
-        setSelectedTests(allTests);
+        const offByDefault = new Set(cfg.defaultOffCases ?? []);
+        setSelectedTests(allTests.filter(id => !offByDefault.has(id)));
         const saved = loadChannels();
         if (saved) {
           setChannels(saved);
@@ -386,10 +386,11 @@ export default function HomeClient() {
               )}
               {result && (
                 <ResultTable
-                  result={result}
-                  featureCases={config.featureCases}
-                  testDescriptions={config.testDescriptions}
-                />
+                result={result}
+                featureCases={config.featureCases}
+                t2iFeatureCases={config.t2iFeatureCases}
+                testDescriptions={config.testDescriptions}
+              />
               )}
             </Card>
           </Col>

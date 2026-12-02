@@ -11,7 +11,7 @@ const PROVIDERS: Record<string, {
       return `${base}/v1/models`;
     },
     headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
-    parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean),
+    parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort(),
   },
   openai: {
     modelsUrl: (endpoint) => {
@@ -29,6 +29,17 @@ const PROVIDERS: Record<string, {
     headers: (key) => ({ authorization: `Bearer ${key}` }),
     parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort(),
   },
+  'openai-image': {
+    modelsUrl: (endpoint) => {
+      const base = endpoint ? new URL(endpoint).origin : 'https://api.openai.com';
+      return `${base}/v1/models`;
+    },
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    parse: (body) => (body.data ?? [])
+      .map((m: any) => m.id)
+      .filter((id: string) => Boolean(id) && /dall-e|gpt-image/i.test(id))
+      .sort(),
+  },
   gemini: {
     modelsUrl: (endpoint) => {
       const base = endpoint ? new URL(endpoint).origin : 'https://generativelanguage.googleapis.com';
@@ -39,7 +50,8 @@ const PROVIDERS: Record<string, {
       .filter((m: any) => Array.isArray(m.supportedGenerationMethods) &&
         m.supportedGenerationMethods.includes('generateContent'))
       .map((m: any) => (m.name ?? '').replace(/^models\//, ''))
-      .filter(Boolean),
+      .filter(Boolean)
+      .sort(),
   },
 };
 

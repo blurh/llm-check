@@ -2,12 +2,16 @@
 
 import { Table, Tag, Tooltip, Typography, Divider } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import ImageResultGrid from './ImageResultGrid';
 
 const { Text, Title } = Typography;
+
+import { providerModalities } from '@/lib/providers/index.mjs';
 
 interface ResultTableProps {
   result: any;
   featureCases?: Array<[string, string]>;
+  t2iFeatureCases?: Array<[string, string]>;
   testDescriptions?: Record<string, { name: string; purpose: string; what: string; risk?: string }>;
 }
 
@@ -15,6 +19,7 @@ const statusTag = (status: string) => {
   const map: Record<string, { color: string; text: string }> = {
     pass:                  { color: 'success', text: '通过' },
     fail:                  { color: 'error',   text: '失败' },
+    probed:                { color: 'processing', text: '已完成' },
     cancelled:             { color: 'default', text: '已取消' },
     skipped:               { color: 'default', text: '已跳过' },
     unsupported:           { color: 'default', text: '不支持' },
@@ -27,13 +32,19 @@ const statusTag = (status: string) => {
   return <Tag color={cfg.color}>{cfg.text}</Tag>;
 };
 
-export default function ResultTable({ result, featureCases = [], testDescriptions = {} }: ResultTableProps) {
+export default function ResultTable({ result, featureCases = [], t2iFeatureCases = [], testDescriptions = {} }: ResultTableProps) {
   if (!result?.reports?.length) return null;
 
   const reports: any[] = result.reports;
   const selectedTests: string[] = result.selectedTests ?? [];
-  const featureCols = featureCases.filter(([id]) => selectedTests.includes(id));
-  const tokenData = reports.flatMap((r) =>
+
+  // split reports by modality
+  const textReports = reports.filter(r => (providerModalities as any)[r.provider] !== 'image');
+  const imageReports = reports.filter(r => (providerModalities as any)[r.provider] === 'image');
+
+  const textFeatureCases = featureCases.filter(([id]) => !id.startsWith('t2i_'));
+  const featureCols = textFeatureCases.filter(([id]) => selectedTests.includes(id));
+  const tokenData = textReports.flatMap((r) =>
     (r.tokens ?? []).map((t: any, i: number) => ({
       key: `${r.id}-${i}`,
       channelId: r.id,
@@ -47,7 +58,7 @@ export default function ResultTable({ result, featureCases = [], testDescription
       error: t.error,
     }))
   );
-  const issues = reports.flatMap((r) =>
+  const issues = textReports.flatMap((r) =>
     Object.entries(r.checks ?? {})
       .filter(([, v]: any) => ['fail', 'inconclusive'].includes(v.status))
       .map(([id, v]: any) => ({
@@ -92,7 +103,7 @@ export default function ResultTable({ result, featureCases = [], testDescription
     })),
   ];
 
-  const abilityData = reports.map((r, i) => {
+  const abilityData = textReports.map((r, i) => {
     const row: any = { key: i, channelId: r.id, model: r.model, reportState: r.state };
     featureCols.forEach(([id]) => { row[id] = r.checks?.[id]; });
     return row;
@@ -148,31 +159,19 @@ export default function ResultTable({ result, featureCases = [], testDescription
 
   return (
     <div>
-      <section id="result-ability">
-        <Title level={5} style={{ marginTop: 0 }}>能力测试</Title>
-        <Table
-          columns={abilityColumns}
-          dataSource={abilityData}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          bordered
-          size="small"
-        />
-      </section>
+      {textReports.length > 0 && (
+        <section id="result-ability">
+          <Title level={5} style={{ marginTop: 0 }}>能力测试</Title>
+          <Table columns={abilityColumns} dataSource={abilityData} pagination={false} scroll={{ x: 'max-content' }} bordered size="small" />
+        </section>
+      )}
 
       {tokenData.length > 0 && (
         <>
           <Divider />
           <section id="result-tokens">
             <Title level={5}>Token 计数</Title>
-            <Table
-              columns={tokenColumns}
-              dataSource={tokenData}
-              pagination={false}
-              scroll={{ x: 'max-content' }}
-              bordered
-              size="small"
-            />
+            <Table columns={tokenColumns} dataSource={tokenData} pagination={false} scroll={{ x: 'max-content' }} bordered size="small" />
           </section>
         </>
       )}
@@ -182,12 +181,21 @@ export default function ResultTable({ result, featureCases = [], testDescription
           <Divider />
           <section id="result-issues">
             <Title level={5} style={{ color: '#cf1322' }}>问题 ({issues.length})</Title>
-            <Table
-              columns={issueColumns}
-              dataSource={issues}
-              pagination={false}
-              bordered
-              size="small"
+            <Table columns={issueColumns} dataSource={issues} pagination={false} bordered size="small" />
+          </section>
+        </>
+      )}
+
+      {imageReports.length > 0 && (
+        <>
+          {textReports.length > 0 && <Divider />}
+          <section id="result-image">
+            <Title level={5} style={{ marginTop: 0 }}>图像生成(T2I)</Title>
+            <ImageResultGrid
+              reports={imageReports}
+              t2iFeatureCases={t2iFeatureCases}
+              testDescriptions={testDescriptions}
+              selectedTests={selectedTests}
             />
           </section>
         </>

@@ -45,6 +45,8 @@ function safeReport(task: Task, secrets: string[], includeBodies = false): any {
       checks: Object.fromEntries(Object.entries(report.checks).map(([id, check]) =>
         [id, { ...check, detail: clean(check.detail) }])),
       tokens: report.tokens.map((token: any) => ({ ...token, error: clean(token.error) })),
+      // t2i 生成图片的缩略图，随报告一起返回前端
+      artifacts: (report as any).artifacts ?? [],
       exchanges: report.exchanges.map(({ request, response, ...exchange }: any) => ({
         ...exchange,
         id: clean(exchange.id),
@@ -113,7 +115,7 @@ export async function runTask(
 export function parseChannel(channel: any, index: number, providers: any) {
   const field = `渠道 ${index + 1}`;
   if (!channel || typeof channel !== 'object' || Array.isArray(channel) ||
-      typeof channel.id !== 'string' || !/^[\p{L}\p{N} ._-]{1,64}$/u.test(channel.id.trim()) ||
+      typeof channel.id !== 'string' || !/^[\p{L}\p{N} ._\-()\[\]]{1,128}$/u.test(channel.id.trim()) ||
       typeof channel.provider !== 'string' || !Object.hasOwn(providers, channel.provider) ||
       typeof channel.model !== 'string' || !channel.model.trim() || channel.model.length > 200) {
     throw new Error(`${field}需填写有效的名称、协议和模型`);

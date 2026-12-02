@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, Checkbox, Space, Tooltip, Typography } from 'antd';
+import { Card, Checkbox, Space, Tabs, Tooltip, Typography } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import type { Config } from '@/lib/api';
 
@@ -12,26 +12,30 @@ interface TestSelectionProps {
   onChange: (tests: string[]) => void;
 }
 
-export default function TestSelection({
-  config,
+function CheckList({
+  tests,
   selectedTests,
+  descriptions,
   onChange,
-}: TestSelectionProps) {
-  // 转换数组格式为对象格式
-  const allTests = [
-    ...config.featureCases.map(([id, name]) => ({ id, name })),
-    ...config.tokenCases.map(([id, name]) => ({ id, name })),
-  ];
+}: {
+  tests: Array<[string, string]>;
+  selectedTests: string[];
+  descriptions: Config['testDescriptions'];
+  onChange: (tests: string[]) => void;
+}) {
+  const allSelected = tests.length > 0 && tests.every(([id]) => selectedTests.includes(id));
+  const indeterminate = tests.some(([id]) => selectedTests.includes(id)) && !allSelected;
 
   const handleSelectAll = (checked: boolean) => {
+    const ids = tests.map(([id]) => id);
     if (checked) {
-      onChange(allTests.map(t => t.id));
+      onChange([...new Set([...selectedTests, ...ids])]);
     } else {
-      onChange([]);
+      onChange(selectedTests.filter(id => !ids.includes(id)));
     }
   };
 
-  const handleTestChange = (testId: string, checked: boolean) => {
+  const handleToggle = (testId: string, checked: boolean) => {
     if (checked) {
       onChange([...selectedTests, testId]);
     } else {
@@ -39,54 +43,86 @@ export default function TestSelection({
     }
   };
 
-  const allSelected = allTests.length > 0 && selectedTests.length === allTests.length;
-  const indeterminate = selectedTests.length > 0 && selectedTests.length < allTests.length;
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      <Checkbox
+        checked={allSelected}
+        indeterminate={indeterminate}
+        onChange={e => handleSelectAll(e.target.checked)}
+      >
+        <Text type="secondary" style={{ fontSize: 12 }}>全选</Text>
+      </Checkbox>
+      {tests.map(([id, name]) => {
+        const desc = descriptions[id];
+        return (
+          <Checkbox
+            key={id}
+            checked={selectedTests.includes(id)}
+            onChange={e => handleToggle(id, e.target.checked)}
+          >
+            <Space size={4}>
+              <Text>{name}</Text>
+              {desc && (
+                <Tooltip
+                  title={
+                    <div>
+                      <div><strong>目的：</strong>{desc.purpose}</div>
+                      <div style={{ marginTop: 8 }}><strong>测试内容：</strong>{desc.what}</div>
+                    </div>
+                  }
+                  overlayStyle={{ maxWidth: 400 }}
+                >
+                  <InfoCircleOutlined style={{ color: '#1890ff', cursor: 'help' }} />
+                </Tooltip>
+              )}
+            </Space>
+          </Checkbox>
+        );
+      })}
+    </Space>
+  );
+}
+
+export default function TestSelection({ config, selectedTests, onChange }: TestSelectionProps) {
+  const textTests: Array<[string, string]> = [
+    ...(config.textFeatureCases ?? config.featureCases.filter(([id]) => !id.startsWith('t2i_'))),
+    ...config.tokenCases,
+  ];
+  const imageTests: Array<[string, string]> = config.t2iFeatureCases ?? config.featureCases.filter(([id]) => id.startsWith('t2i_'));
+
+  const textSelected = selectedTests.filter(id => textTests.some(([tid]) => tid === id)).length;
+  const imageSelected = selectedTests.filter(id => imageTests.some(([tid]) => tid === id)).length;
+
+  const items = [
+    {
+      key: 'text',
+      label: `文本模型(LLM)${textSelected > 0 ? ` · ${textSelected}` : ''}`,
+      children: (
+        <CheckList
+          tests={textTests}
+          selectedTests={selectedTests}
+          descriptions={config.testDescriptions}
+          onChange={onChange}
+        />
+      ),
+    },
+    {
+      key: 'image',
+      label: `图像生成(T2I)${imageSelected > 0 ? ` · ${imageSelected}` : ''}`,
+      children: (
+        <CheckList
+          tests={imageTests}
+          selectedTests={selectedTests}
+          descriptions={config.testDescriptions}
+          onChange={onChange}
+        />
+      ),
+    },
+  ];
 
   return (
-    <Card
-      title="测试项"
-      size="small"
-      extra={
-        <Checkbox
-          checked={allSelected}
-          indeterminate={indeterminate}
-          onChange={(e) => handleSelectAll(e.target.checked)}
-        >
-          全选
-        </Checkbox>
-      }
-    >
-      <Space direction="vertical" style={{ width: '100%' }}>
-        {allTests.map((test) => {
-          const desc = config.testDescriptions[test.id];
-          return (
-            <Checkbox
-              key={test.id}
-              checked={selectedTests.includes(test.id)}
-              onChange={(e) => handleTestChange(test.id, e.target.checked)}
-            >
-              <Space size={4}>
-                <Text>{test.name}</Text>
-                {desc && (
-                  <Tooltip
-                    title={
-                      <div>
-                        <div><strong>目的：</strong>{desc.purpose}</div>
-                        <div style={{ marginTop: 8 }}>
-                          <strong>测试内容：</strong>{desc.what}
-                        </div>
-                      </div>
-                    }
-                    overlayStyle={{ maxWidth: 400 }}
-                  >
-                    <InfoCircleOutlined style={{ color: '#1890ff', cursor: 'help' }} />
-                  </Tooltip>
-                )}
-              </Space>
-            </Checkbox>
-          );
-        })}
-      </Space>
+    <Card title="测试项" size="small">
+      <Tabs size="small" items={items} />
     </Card>
   );
 }
