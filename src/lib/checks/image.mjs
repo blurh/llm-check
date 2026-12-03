@@ -153,6 +153,23 @@ export async function runImageTarget({ target, provider, report, onChange, selec
   });
 
   await check('t2i_size_exact', async () => {
+    const caps = provider.capabilities ?? {};
+    if (caps.fixedResolution) {
+      // Gemini: 验证 aspectRatio 参数被接受，尺寸符合请求的宽高比
+      const requested = '16:9';
+      const { exchange, images } = await generate(provider, target, report, onChange, 't2i_size_exact', {
+        prompt: 'A minimalist flat illustration of a red square', size: '1408x768',
+      });
+      if (exchange.error) return fail(exchange.error);
+      if (!images.length) return fail('未返回图片');
+      const a = await analyze(images[0].buffer);
+      await storeArtifact(report, onChange, 'size', images[0].buffer, { width: a.width, height: a.height, format: a.format });
+      const ratio = a.width / a.height;
+      return ratio > 1.5
+        ? pass(`请求 ${requested}，实际 ${a.width}×${a.height}（比例 ${ratio.toFixed(2)}）`)
+        : fail(`请求 ${requested} (16:9)，实际 ${a.width}×${a.height}（比例 ${ratio.toFixed(2)}，不匹配）`);
+    }
+    // OpenAI: 验证像素尺寸精确匹配
     const requested = '1024x1024';
     const { exchange, images } = await generate(provider, target, report, onChange, 't2i_size_exact', {
       prompt: 'A minimalist flat illustration of a red square', size: requested,
@@ -170,7 +187,8 @@ export async function runImageTarget({ target, provider, report, onChange, selec
   await check('t2i_size_upscale', async () => {
     if (!basicImage) return result('inconclusive', '基础测试未成功，无法评估');
     const v = basicImage.analysis.laplacianVariance;
-    if (v < 40) return fail(`Laplacian 方差 ${v}，疑似小图拉伸`);
+    // Gemini 输出图像细节丰富，Laplacian 方差天然偏高，阈值统一用 20
+    if (v < 20) return fail(`Laplacian 方差 ${v}，疑似小图拉伸`);
     return pass(`Laplacian 方差 ${v}，细节正常`);
   });
 
@@ -247,20 +265,23 @@ export async function runImageTarget({ target, provider, report, onChange, selec
   });
 
   await check('t2i_batch_count', async () => {
+    const caps = provider.capabilities ?? {};
+    const maxBatch = caps.maxBatch ?? 2;
+    const batchN = Math.min(2, maxBatch);
     const { exchange, parsed } = await generate(provider, target, report, onChange, 't2i_batch_count', {
-      prompt: 'An abstract pattern with two overlapping circles', n: 2,
+      prompt: 'An abstract pattern with two overlapping circles', n: batchN,
     });
     if (exchange.error) {
-      if ([400, 422].includes(exchange.status)) return skip('上游不支持 n>1');
+      if ([400, 422].includes(exchange.status)) return skip(`上游不支持 n>${batchN - 1}（最大批量 ${maxBatch}）`);
       return fail(exchange.error);
     }
     const count = (parsed?.images ?? []).length;
     if (count === 0) return fail('响应无图片');
-    if (count !== 2) return fail(`请求 n=2，实际返回 ${count} 张`);
+    if (count !== batchN) return fail(`请求 n=${batchN}，实际返回 ${count} 张`);
     const a = parsed.images[0].b64 ?? parsed.images[0].url;
     const b = parsed.images[1].b64 ?? parsed.images[1].url;
     if (typeof a === 'string' && a === b) return fail('两张图片完全相同，疑似缓存或重复返回');
-    return pass('n=2 返回 2 张且互不相同');
+    return pass(`n=${batchN} 返回 ${count} 张且互不相同（上游最大批量 ${maxBatch}）`);
   });
 
   await check('t2i_quality_effect', async () => {

@@ -45,14 +45,18 @@ export const openaiImage = {
 export const geminiImage = {
   endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
   headers: key => ({ 'x-goog-api-key': key }),
-  request(target, { prompt, size, n }) {
-    // Gemini imagen models use aspectRatio instead of size
+  // Gemini 不支持像素尺寸，用 aspectRatio；批量用 sampleCount，上限 4
+  capabilities: { sizeMode: 'aspectRatio', maxBatch: 4, batchParam: 'sampleCount', fixedResolution: true },
+  // aspectRatio 支持列表（Imagen 3）
+  supportedAspectRatios: ['1:1', '3:4', '4:3', '9:16', '16:9'],
+  request(target, { prompt, size, n, sampleCount }) {
     const aspectRatio = size ? sizeToAspectRatio(size) : '1:1';
+    const count = sampleCount ?? n;
     return {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
         responseModalities: ['IMAGE'],
-        ...(n && { candidateCount: n }),
+        ...(count && count > 1 && { sampleCount: Math.min(count, 4) }),
         imageGenerationConfig: { aspectRatio },
       },
     };
