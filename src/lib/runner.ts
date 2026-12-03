@@ -4,7 +4,7 @@ import { active, newTaskId, type Task, type ActiveTask } from './state';
 
 // 动态导入 .mjs 文件
 async function getChecks() {
-  return import('./checks.mjs') as any;
+  return import('./checks/index.mjs') as any;
 }
 
 async function getProviders() {

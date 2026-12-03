@@ -93,12 +93,23 @@ async function generate(provider, target, report, onChange, label, options) {
       } catch { /* 单张失败跳过 */ }
     }
   }
+
+  // 提取响应体中的详细错误信息
+  let errorDetail = exchange.error;
+  if (exchange.error && exchange.body) {
+    const body = exchange.body;
+    const msg = typeof body === 'object'
+      ? (body?.error?.message ?? body?.error ?? body?.message ?? null)
+      : (typeof body === 'string' ? body.slice(0, 300) : null);
+    if (msg && String(msg).trim()) errorDetail = `${exchange.error} · ${String(msg).slice(0, 300)}`;
+  }
+
   report.exchanges.push({
     label, request: structuredClone(payload), response: exchange.body,
-    status: exchange.status, durationMs: exchange.durationMs, error: exchange.error,
+    status: exchange.status, durationMs: exchange.durationMs, error: errorDetail,
   });
   onChange();
-  return { exchange, parsed, images };
+  return { exchange: { ...exchange, error: errorDetail }, parsed, images };
 }
 
 function isSafetyRefusal(status, body) {
@@ -278,12 +289,38 @@ export async function runImageTarget({ target, provider, report, onChange, selec
     const a = await analyze(images[0].buffer);
     await storeArtifact(report, onChange, 'alpha', images[0].buffer, { format: a.format, hasAlpha: a.hasAlpha });
     if (a.format !== 'png' && a.format !== 'webp') return fail(`请求透明 PNG，返回 ${a.format}，alpha 已丢失`);
-    if (!a.hasAlpha) return fail('返回图片无 alpha 通道，透明被填充');
+
+    // 用 stats() 直接检查通道数，meta.hasAlpha 对部分 PNG 编码不准确
     const stats = await sharp(images[0].buffer).stats();
-    const alphaCh = stats.channels[stats.channels.length - 1];
-    return alphaCh.min < 250
-      ? pass(`alpha 最小值 ${alphaCh.min}，透明保留`)
-      : fail('alpha 通道全不透明，透明区域被合成底色');
+    const channelCount = stats.channels.length;
+    if (channelCount < 4) return fail(`无 alpha 通道（${channelCount} 通道），透明被填充`);
+
+    const alphaCh = stats.channels[channelCount - 1];
+    if (alphaCh.min >= 250) return fail(`alpha 通道全不透明（min=${alphaCh.min}），透明区域被合成底色（假透明）`);
+
+    // 进一步判断真假透明：在透明区域采样 RGB，若平均值接近白色（>240）则疑似假透明
+    const { data, info } = await sharp(images[0].buffer).raw().toBuffer({ resolveWithObject: true });
+    const channels = info.channels; // 4 for RGBA
+    let transparentR = 0, transparentG = 0, transparentB = 0, transparentCount = 0;
+    for (let i = 0; i < data.length; i += channels) {
+      const alpha = data[i + 3];
+      if (alpha < 128) { // 透明区域
+        transparentR += data[i];
+        transparentG += data[i + 1];
+        transparentB += data[i + 2];
+        transparentCount++;
+      }
+    }
+    if (transparentCount === 0) return fail('无完全透明像素，透明区域被填充');
+
+    const avgR = Math.round(transparentR / transparentCount);
+    const avgG = Math.round(transparentG / transparentCount);
+    const avgB = Math.round(transparentB / transparentCount);
+    const isWhiteFill = avgR > 230 && avgG > 230 && avgB > 230;
+    if (isWhiteFill) {
+      return result('inconclusive', `alpha 通道存在但透明区域 RGB(${avgR},${avgG},${avgB}) 疑似白色预合成（假透明）`);
+    }
+    return pass(`真透明，alpha min=${alphaCh.min}，透明区 RGB(${avgR},${avgG},${avgB})，透明像素 ${transparentCount} 个`);
   });
 
   report.state = 'complete';

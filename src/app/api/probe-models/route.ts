@@ -53,6 +53,21 @@ const PROVIDERS: Record<string, {
       .filter(Boolean)
       .sort(),
   },
+  'gemini-image': {
+    modelsUrl: (endpoint) => {
+      const base = endpoint ? new URL(endpoint).origin : 'https://generativelanguage.googleapis.com';
+      return `${base}/v1beta/models?pageSize=1000`;
+    },
+    headers: (key) => ({ 'x-goog-api-key': key }),
+    parse: (body) => (body.models ?? body.data ?? [])
+      .filter((m: any) => !Array.isArray(m.supportedGenerationMethods) ||
+        m.supportedGenerationMethods.some((method: string) =>
+          ['generateContent', 'predict'].includes(method)))
+      .map((m: any) => String(m.name ?? m.id ?? '').replace(/^models\//, ''))
+      .filter((id: string) => /imagen|image|generate/i.test(id) || !id.includes('gemini'))
+      .filter(Boolean)
+      .sort(),
+  },
 };
 
 export async function POST(request: Request) {

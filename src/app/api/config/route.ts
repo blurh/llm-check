@@ -1,8 +1,7 @@
-import { featureCases, tokenCases, defaultOffCases, t2iFeatureCases } from '@/lib/checks.mjs';
+import { featureCases, tokenCases, defaultOffCases, t2iFeatureCases } from '@/lib/checks/index.mjs';
 import { testDescriptions } from '@/lib/test-descriptions.mjs';
-import protocols from '@/config/protocols';
 
-const textFeatureCases = featureCases.filter(([id]) => !id.startsWith('t2i_'));
+const textFeatureCases = (featureCases as Array<[string, string]>).filter(([id]) => !id.startsWith('t2i_'));
 
 export async function GET() {
   return Response.json({

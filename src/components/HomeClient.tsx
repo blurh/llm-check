@@ -74,8 +74,8 @@ export default function HomeClient() {
         const cfg = await getConfig();
         setConfig(cfg);
         const allTests = [
-          ...cfg.featureCases.map(([id]) => id),
-          ...cfg.tokenCases.map(([id]) => id),
+          ...(cfg.textFeatureCases ?? cfg.featureCases.filter(([id]: [string, string]) => !id.startsWith('t2i_'))).map(([id]: [string, string]) => id),
+          ...cfg.tokenCases.map(([id]: [string, string]) => id),
         ];
         const offByDefault = new Set(cfg.defaultOffCases ?? []);
         setSelectedTests(allTests.filter(id => !offByDefault.has(id)));

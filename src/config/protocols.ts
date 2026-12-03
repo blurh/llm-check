@@ -45,6 +45,13 @@ const protocols: ProtocolConfig[] = [
     ],
   },
   {
+    id: "gemini-image",
+    name: "Gemini Images",
+    type: "image",
+    modelPrefixes: ["imagen-", "gemini-"],
+    models: ["imagen-3.0-generate-002", "imagen-3.0-fast-generate-001"],
+  },
+  {
     id: "openai-image",
     name: "OpenAI Images",
     type: "image",

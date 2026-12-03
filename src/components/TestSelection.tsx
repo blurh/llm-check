@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect, useRef } from 'react';
 import { Card, Checkbox, Space, Tabs, Tooltip, Typography } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import type { Config } from '@/lib/api';
@@ -90,31 +91,83 @@ export default function TestSelection({ config, selectedTests, onChange }: TestS
   ];
   const imageTests: Array<[string, string]> = config.t2iFeatureCases ?? config.featureCases.filter(([id]) => id.startsWith('t2i_'));
 
-  const textSelected = selectedTests.filter(id => textTests.some(([tid]) => tid === id)).length;
-  const imageSelected = selectedTests.filter(id => imageTests.some(([tid]) => tid === id)).length;
+  const textIds = new Set(textTests.map(([id]) => id));
+  const imageIds = new Set(imageTests.map(([id]) => id));
+
+  const [activeTab, setActiveTab] = useState<'text' | 'image'>('text');
+
+  // 每组独立保存勾选状态
+  const [textSelected, setTextSelected] = useState<string[]>(() =>
+    selectedTests.filter(id => textIds.has(id))
+  );
+  const [imageSelected, setImageSelected] = useState<string[]>(() => {
+    // T2I 默认全选（排除 defaultOffCases）
+    const offByDefault = new Set(config.defaultOffCases ?? []);
+    return imageTests.map(([id]) => id).filter(id => !offByDefault.has(id));
+  });
+
+  // 外部 selectedTests 变化时（如加载历史任务）同步进来
+  const selfTriggered = useRef(false);
+  const prevSelected = useRef(selectedTests);
+  useEffect(() => {
+    if (selfTriggered.current) {
+      selfTriggered.current = false;
+      prevSelected.current = selectedTests;
+      return;
+    }
+    if (selectedTests === prevSelected.current) return;
+    prevSelected.current = selectedTests;
+    setTextSelected(selectedTests.filter(id => textIds.has(id)));
+    setImageSelected(selectedTests.filter(id => imageIds.has(id)));
+  }, [selectedTests]);
+
+  const handleTabChange = (key: string) => {
+    const tab = key as 'text' | 'image';
+    setActiveTab(tab);
+    selfTriggered.current = true;
+    onChange(tab === 'text' ? textSelected : imageSelected);
+  };
+
+  const handleTextChange = (tests: string[]) => {
+    const next = tests.filter(id => textIds.has(id));
+    setTextSelected(next);
+    if (activeTab === 'text') {
+      selfTriggered.current = true;
+      onChange(next);
+    }
+  };
+
+  const handleImageChange = (tests: string[]) => {
+    const next = tests.filter(id => imageIds.has(id));
+    setImageSelected(next);
+    if (activeTab === 'image') {
+      selfTriggered.current = true;
+      onChange(next);
+    }
+  };
 
   const items = [
     {
       key: 'text',
-      label: `文本模型(LLM)${textSelected > 0 ? ` · ${textSelected}` : ''}`,
+      label: `文本模型(LLM)${textSelected.length > 0 ? ` · ${textSelected.length}` : ''}`,
       children: (
         <CheckList
           tests={textTests}
-          selectedTests={selectedTests}
+          selectedTests={textSelected}
           descriptions={config.testDescriptions}
-          onChange={onChange}
+          onChange={handleTextChange}
         />
       ),
     },
     {
       key: 'image',
-      label: `图像生成(T2I)${imageSelected > 0 ? ` · ${imageSelected}` : ''}`,
+      label: `图像生成(T2I)${imageSelected.length > 0 ? ` · ${imageSelected.length}` : ''}`,
       children: (
         <CheckList
           tests={imageTests}
-          selectedTests={selectedTests}
+          selectedTests={imageSelected}
           descriptions={config.testDescriptions}
-          onChange={onChange}
+          onChange={handleImageChange}
         />
       ),
     },
@@ -122,7 +175,8 @@ export default function TestSelection({ config, selectedTests, onChange }: TestS
 
   return (
     <Card title="测试项" size="small">
-      <Tabs size="small" items={items} />
+      <Tabs size="small" activeKey={activeTab} onChange={handleTabChange} items={items} />
     </Card>
   );
 }
+

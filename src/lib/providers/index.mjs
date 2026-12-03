@@ -5,7 +5,7 @@
 
 import * as http from './_http.mjs';
 import { claude, gemini, openai } from './text.mjs';
-import { openaiImage } from './image.mjs';
+import { openaiImage, geminiImage } from './image.mjs';
 
 export const providers = {
   claude,
@@ -13,15 +13,16 @@ export const providers = {
   openai,
   'openai-legacy': openai,
   'openai-image': openaiImage,
+  'gemini-image': geminiImage,
 };
 
-// 每个协议的模态，用于测试项过滤与报告分组
 export const providerModalities = {
   claude: 'text',
   gemini: 'text',
   openai: 'text',
   'openai-legacy': 'text',
   'openai-image': 'image',
+  'gemini-image': 'image',
 };
 
 export const { request, requestStream, requestWithHeaders } = http;
