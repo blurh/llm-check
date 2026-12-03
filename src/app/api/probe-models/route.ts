@@ -43,13 +43,13 @@ const PROVIDERS: Record<string, {
   gemini: {
     modelsUrl: (endpoint) => {
       const base = endpoint ? new URL(endpoint).origin : 'https://generativelanguage.googleapis.com';
-      return `${base}/v1beta/models`;
+      return `${base}/v1beta/models?pageSize=1000`;
     },
     headers: (key) => ({ 'x-goog-api-key': key }),
-    parse: (body) => (body.models ?? [])
-      .filter((m: any) => Array.isArray(m.supportedGenerationMethods) &&
+    parse: (body) => (body.models ?? body.data ?? [])
+      .filter((m: any) => !Array.isArray(m.supportedGenerationMethods) ||
         m.supportedGenerationMethods.includes('generateContent'))
-      .map((m: any) => (m.name ?? '').replace(/^models\//, ''))
+      .map((m: any) => String(m.name ?? m.id ?? '').replace(/^models\//, ''))
       .filter(Boolean)
       .sort(),
   },

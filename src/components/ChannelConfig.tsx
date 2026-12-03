@@ -125,7 +125,7 @@ export default function ChannelConfig({
         </Form.Item>
 
         <Form.Item label="模型" style={{ marginBottom: 8 }}>
-          <Space.Compact style={{ width: '100%' }}>
+          <div style={{ display: 'flex', gap: 0 }}>
             {(() => {
               const presetOptions = models.filter(m => !fetchedModels.has(m)).map(m => ({ label: m as React.ReactNode, value: m }));
               const mkOption = (m: string, tag?: React.ReactNode) => ({
@@ -164,14 +164,20 @@ export default function ChannelConfig({
                   filterOption={(input, option) =>
                     (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
                   }
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, minWidth: 0, borderRadius: '6px 0 0 6px' }}
                 />
               );
             })()}
-            <Button icon={<ReloadOutlined />} loading={loadingModels} onClick={handleLoadModels} title="从 API 加载模型列表">
+            <Button
+              icon={<ReloadOutlined />}
+              loading={loadingModels}
+              onClick={handleLoadModels}
+              title="从 API 加载模型列表"
+              style={{ flexShrink: 0, borderRadius: '0 6px 6px 0', borderLeft: 'none' }}
+            >
               加载
             </Button>
-          </Space.Compact>
+          </div>
         </Form.Item>
 
         <Form.Item label="API Key" style={{ marginBottom: 8 }}>
