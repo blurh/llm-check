@@ -45,6 +45,21 @@ const protocols: ProtocolConfig[] = [
     ],
   },
   {
+    id: "openai-chat",
+    name: "OpenAI Chat (兼容接口)",
+    modelPrefixes: ["gpt-", "o1-", "o3-", "moonshot-", "kimi-", "deepseek-", "glm-"],
+    models: [
+      "gpt-4o",
+      "gpt-4o-mini",
+      "kimi-k3.1-pro",
+      "kimi-k3.1-pro-highspeed",
+      "kimi-k2.7-code",
+      "moonshot-v1-128k",
+      "deepseek-chat",
+      "glm-4",
+    ],
+  },
+  {
     id: "gemini-image",
     name: "Gemini Images",
     type: "image",

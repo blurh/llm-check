@@ -12,7 +12,7 @@ async function getProviders() {
 }
 
 const output = resolve(process.env.LLM_CHECK_OUTPUT ?? 'output');
-const maxConcurrentChannels = Math.max(1, Math.min(50, Number(process.env.MAX_CONCURRENT_CHANNELS ?? 3)));
+const maxConcurrentChannels = Math.max(1, Math.min(50, Number(process.env.MAX_CONCURRENT_CHANNELS ?? 10)));
 
 export const reportPath = (id: string) => resolve(output, id.slice(0, 8), id, 'report.json');
 

@@ -2,6 +2,7 @@
 
 import { Card, Tag, Tooltip, Typography, Space } from 'antd';
 import Image from 'next/image';
+import CurlButton from './CurlButton';
 
 const { Text } = Typography;
 
@@ -104,6 +105,7 @@ export function ImageReportCard({ report, t2iFeatureCases, testDescriptions, sel
                   <Text type="secondary" style={{ fontSize: 12, flex: 1 }} ellipsis={{ tooltip: chk.detail }}>
                     {chk.detail}
                   </Text>
+                  <CurlButton report={report} checkId={id} testName={name} hideWhenEmpty />
                 </>
               ) : (
                 <Tag color="processing" style={{ fontSize: 11 }}>测试中</Tag>

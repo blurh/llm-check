@@ -57,8 +57,8 @@ LLM Check 是一个多供应商 LLM 测试工具，用于验证 Claude、Gemini�
 
 ### 4. 任务控制
 
-- 并发任务数上限：`MAX_CONCURRENT_TASKS`（默认 1）
-- 单任务内并发渠道数：`MAX_CONCURRENT_CHANNELS`（默认 3）
+- 并发任务数上限：`MAX_CONCURRENT_TASKS`（默认 10）
+- 单任务内并发渠道数：`MAX_CONCURRENT_CHANNELS`（默认 10）
 - 支持取消：设置 `cancelSignal.cancelled = true`，当前测试项立即标记跳过，不再发出新请求
 
 ### 5. 报告
@@ -106,8 +106,8 @@ LLM Check 是一个多供应商 LLM 测试工具，用于验证 Claude、Gemini�
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `MAX_CONCURRENT_TASKS` | `1` | 并发任务上限 |
-| `MAX_CONCURRENT_CHANNELS` | `3` | 单任务并发渠道数 |
+| `MAX_CONCURRENT_TASKS` | `10` | 并发任务上限 |
+| `MAX_CONCURRENT_CHANNELS` | `10` | 单任务并发渠道数 |
 | `LLM_CHECK_OUTPUT` | `output` | 报告输出目录 |
 | `DEBUG_REQUESTS` | — | 设为 `1` 开启请求调试日志 |
 

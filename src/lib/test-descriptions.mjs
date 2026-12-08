@@ -61,6 +61,13 @@ export const testDescriptions = {
     risk: '缓存写入失效会导致每次请求都重新计算长 system prompt，token 成本和延迟显著上升',
   },
 
+  cache_ttl_5m_1h: {
+    name: '缓存 TTL 区分测试 (5m/1h)',
+    purpose: '验证代理是否正确透传 5 分钟和 1 小时 TTL 的缓存响应头',
+    what: '发送两次请求，分别用 5m 和 1h TTL，检查响应头 anthropic-prompt-caching-write-input-tokens-5m / -1h（Claude）或 msh-usage-cache-write-tokens-5m / -1h（Kimi）',
+    risk: '响应头缺失说明代理剥离了缓存统计信息，下游无法按 TTL 分别计费和监控缓存使用情况',
+  },
+
   cache_read_multiround: {
     name: '缓存读取测试（多轮）',
     purpose: '验证缓存命中能力和多轮对话中的缓存复用',

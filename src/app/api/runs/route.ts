@@ -7,7 +7,7 @@ const allTests: string[] = [
   ...featureCases.map(c => c[0] as string),
   ...tokenCases.map(c => c[0] as string),
 ];
-const maxConcurrentTasks = Math.max(1, Math.min(100, Number(process.env.MAX_CONCURRENT_TASKS ?? 1)));
+const maxConcurrentTasks = Math.max(1, Math.min(100, Number(process.env.MAX_CONCURRENT_TASKS ?? 10)));
 
 export async function POST(request: Request) {
   let input: any;

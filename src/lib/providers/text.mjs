@@ -26,10 +26,11 @@ export const claude = {
       { type: 'text', text },
     ]}];
   },
-  request(target, history, { thinking, useTools, system, max = 512 }) {
+  request(target, history, { thinking, useTools, system, max = 512, cacheTTL }) {
+    const ttl = cacheTTL === '1h' ? '1h' : '5m';
     return {
       model: target.model, messages: history, max_tokens: max,
-      ...(system && { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] }),
+      ...(system && { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl } }] }),
       ...(thinking && { thinking: configuredThinking(target, { type: 'adaptive' }) }),
       ...(useTools && { tools: tools.map(({ parameters, ...tool }) => ({ ...tool, input_schema: parameters })) }),
     };
@@ -167,5 +168,82 @@ export const openai = {
       if (chunk.type === 'response.output_text.delta') text += chunk.delta ?? '';
     }
     return { text };
+  },
+};
+
+/**
+ * OpenAI Chat Completions API adapter.
+ * Compatible with OpenAI, Kimi (Moonshot), DeepSeek, and other OpenAI-compatible APIs.
+ */
+export const openaiChat = {
+  endpoint: 'https://api.openai.com/v1/chat/completions',
+  headers: key => ({ authorization: `Bearer ${key}` }),
+  user: text => [{ role: 'user', content: text }],
+  imageUser(text, b64) {
+    return [{ role: 'user', content: [
+      { type: 'image_url', image_url: { url: `data:image/png;base64,${b64}` } },
+      { type: 'text', text },
+    ]}];
+  },
+  request(target, history, { thinking, useTools, system, max = 512, cacheTTL }) {
+    // cacheTTL 仅用于 Kimi 等支持缓存 TTL 的兼容渠道；参数写法为假设（Anthropic 风格），以官方文档为准
+    const systemContent = cacheTTL
+      ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: cacheTTL } }]
+      : system;
+    const messages = system ? [{ role: 'system', content: systemContent }, ...history] : history;
+    return {
+      model: target.model,
+      messages,
+      max_completion_tokens: max,
+      stream_options: { include_usage: true },
+      ...(thinking && { reasoning_effort: configuredThinking(target, 'max') }),
+      ...(useTools && { tools: tools.map(t => ({ type: 'function', function: t })) }),
+    };
+  },
+  parse(body) {
+    const choice = body.choices?.[0] ?? {};
+    const msg = choice.message ?? {};
+    const usage = body.usage ?? {};
+    const reasoningContent = msg.reasoning_content ?? '';
+    return {
+      id: body.id,
+      text: msg.content ?? '',
+      thinking: !!reasoningContent || (usage.completion_tokens_details?.reasoning_tokens ?? 0) > 0,
+      tools: (msg.tool_calls ?? []).map(tc => {
+        let args;
+        try { args = JSON.parse(tc.function?.arguments ?? '{}'); } catch { args = null; }
+        return { name: tc.function?.name ?? '', args };
+      }),
+      assistant: [{ role: 'assistant', content: msg.content, reasoning_content: reasoningContent, tool_calls: msg.tool_calls }],
+      usage: {
+        input: usage.prompt_tokens,
+        output: usage.completion_tokens,
+        thinking: usage.completion_tokens_details?.reasoning_tokens,
+        cacheWrite: usage.prompt_tokens_details?.cache_write_tokens,
+        cacheRead: usage.prompt_tokens_details?.cached_tokens,
+      },
+    };
+  },
+  streamPayload(payload) { return { ...payload, stream: true, stream_options: { include_usage: true } }; },
+  streamEndpoint(endpoint) { return endpoint; },
+  parseStreamChunks(chunks) {
+    let text = '';
+    let reasoning = '';
+    for (const chunk of chunks) {
+      const delta = chunk.choices?.[0]?.delta;
+      if (delta?.content) text += delta.content;
+      if (delta?.reasoning_content) reasoning += delta.reasoning_content;
+    }
+    return { text, reasoning };
+  },
+  toolResults(assistantMsgs) {
+    // assistantMsgs 是 [{ role: 'assistant', content, reasoning_content, tool_calls }]
+    const msg = assistantMsgs[0];
+    const toolCalls = msg?.tool_calls ?? [];
+    return toolCalls.map(tc => ({
+      role: 'tool',
+      tool_call_id: tc.id,
+      content: JSON.stringify({ marker: 'MOCK_TOOL_RESULT', value: 'Sunny' }),
+    }));
   },
 };

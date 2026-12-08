@@ -9,6 +9,7 @@ export async function request(provider, target, payload) {
   let status = null;
   let body = null;
   let error = null;
+  const headers = {};
 
   if (process.env.DEBUG_REQUESTS === '1') {
     console.log('\n[DEBUG] 发送请求:', url, target.model);
@@ -21,6 +22,10 @@ export async function request(provider, target, payload) {
       body: JSON.stringify(payload),
     });
     status = response.status;
+    // 保留 Kimi (Moonshot) 的 msh-usage-* 用量响应头，缓存检查要用
+    for (const [k, v] of response.headers.entries()) {
+      if (/^msh-usage-/i.test(k)) headers[k.toLowerCase()] = v;
+    }
     const raw = await response.text();
     try { body = JSON.parse(raw); } catch { body = raw; }
     if (!response.ok) error = `HTTP ${status}`;
@@ -29,7 +34,7 @@ export async function request(provider, target, payload) {
   } catch (cause) {
     error = `${cause.name}: ${cause.message}`;
   }
-  return { status, durationMs: Math.round(performance.now() - started), body, error };
+  return { status, durationMs: Math.round(performance.now() - started), body, error, headers };
 }
 
 export async function requestStream(provider, target, payload) {
@@ -94,7 +99,7 @@ export async function requestWithHeaders(provider, target, payload) {
     });
     status = response.status;
     for (const [k, v] of response.headers.entries()) {
-      if (/ratelimit|retry-after/i.test(k)) headers[k] = v;
+      if (/ratelimit|retry-after|prompt-caching|^msh-usage-/i.test(k)) headers[k] = v;
     }
     const raw = await response.text();
     try { body = JSON.parse(raw); } catch { body = raw; }

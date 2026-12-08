@@ -26,6 +26,7 @@ npm start      # 生产模式（需先 npm run build）
 | 多轮上下文 | Thinking 在多轮对话中是否保持 |
 | 篡改签名检测 | 签名安全校验是否生效（Claude） |
 | 缓存写入 | Prompt Cache 写入是否生效 |
+| 缓存 TTL (5m/1h) | 区分 5 分钟和 1 小时 TTL 的缓存响应头透传（Claude、Kimi） |
 | 缓存读取（多轮）| 多轮对话缓存命中率 |
 | Message ID 一致性 | 响应 ID 前缀是否一致（Claude） |
 
@@ -45,6 +46,13 @@ npm start      # 生产模式（需先 npm run build）
 - 点击"加载"从 API 拉取可用模型列表
 - 配置自动保存到 `localStorage`，API Key 保存到 `sessionStorage`（标签页关闭即清除）
 
+**支持的 API：**
+- **Claude**: 官方 API 和兼容代理
+- **Gemini**: Google AI Studio 和 Vertex AI
+- **OpenAI**: Responses API（o1/o3 系列）和 Chat Completions API（GPT 系列）
+- **OpenAI 兼容接口**（`openai-chat` 协议）：Kimi (Moonshot)、DeepSeek、智谱 GLM 等
+  - Kimi 配置示例：协议选 `OpenAI Chat (兼容接口)`，Endpoint 填 `https://api.moonshot.ai`，模型填 `kimi-k3.1-pro`
+
 ### 报告
 
 - 实时轮询进度，测试中展示已完成项
@@ -57,8 +65,8 @@ npm start      # 生产模式（需先 npm run build）
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
-| `MAX_CONCURRENT_TASKS` | `1` | 同时运行的任务数上限 |
-| `MAX_CONCURRENT_CHANNELS` | `3` | 单任务内并发测试的渠道数 |
+| `MAX_CONCURRENT_TASKS` | `10` | 同时运行的任务数上限 |
+| `MAX_CONCURRENT_CHANNELS` | `10` | 单任务内并发测试的渠道数 |
 | `LLM_CHECK_OUTPUT` | `output` | 报告输出目录 |
 | `DEBUG_REQUESTS` | — | 设为 `1` 开启请求/响应调试日志 |
 
@@ -73,6 +81,9 @@ node tools/test-all-features.mjs <key> <endpoint> <model>
 
 # Thinking 诊断
 node tools/diagnose-thinking.mjs <key> <endpoint> <model>
+
+# Kimi (Moonshot) 兼容性测试
+node tools/test-kimi.mjs <key> [endpoint] [model]
 
 # Endpoint 自动补全逻辑测试
 node tools/test-endpoint-logic.mjs

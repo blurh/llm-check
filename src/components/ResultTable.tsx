@@ -3,6 +3,7 @@
 import { Table, Tag, Tooltip, Typography, Divider } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import ImageResultGrid from './ImageResultGrid';
+import CurlButton from './CurlButton';
 
 const { Text, Title } = Typography;
 
@@ -56,6 +57,8 @@ export default function ResultTable({ result, featureCases = [], t2iFeatureCases
       baseline: t.baseline,
       consensus: t.consensus,
       error: t.error,
+      reportRef: r,
+      checkId: `token_${t.sample}`,
     }))
   );
   const issues = textReports.flatMap((r) =>
@@ -68,6 +71,8 @@ export default function ResultTable({ result, featureCases = [], t2iFeatureCases
         status: v.status,
         detail: v.detail,
         risk: testDescriptions[id]?.risk ?? '',
+        reportRef: r,
+        checkId: id,
       }))
   );
 
@@ -92,19 +97,24 @@ export default function ResultTable({ result, featureCases = [], t2iFeatureCases
       ),
       dataIndex: id,
       key: id,
-      width: 120,
+      width: 150,
       align: 'center' as const,
       render: (cell: { status: string; detail: string } | undefined, record: any) => {
         if (record.reportState === 'queued') return <Tag color="default">等待中</Tag>;
         if (record.reportState === 'running' && !cell) return <Tag color="processing">测试中</Tag>;
         if (!cell) return <Tag color="default">—</Tag>;
-        return <Tooltip title={cell.detail}>{statusTag(cell.status)}</Tooltip>;
+        return (
+          <span style={{ whiteSpace: 'nowrap' }}>
+            <Tooltip title={cell.detail}>{statusTag(cell.status)}</Tooltip>
+            <CurlButton report={record.reportRef} checkId={id} testName={name} hideWhenEmpty iconOnly />
+          </span>
+        );
       },
     })),
   ];
 
   const abilityData = textReports.map((r, i) => {
-    const row: any = { key: i, channelId: r.id, model: r.model, reportState: r.state };
+    const row: any = { key: i, channelId: r.id, model: r.model, reportState: r.state, reportRef: r };
     featureCols.forEach(([id]) => { row[id] = r.checks?.[id]; });
     return row;
   });
@@ -136,6 +146,13 @@ export default function ResultTable({ result, featureCases = [], t2iFeatureCases
           : <Text type="secondary">—</Text>;
       },
     },
+    {
+      title: '验证', key: 'curl', width: 80, align: 'center' as const,
+      // 无论通过与否都提供 curl，方便快速复现验证
+      render: (_: any, record: any) => (
+        <CurlButton report={record.reportRef} checkId={record.checkId} testName={`Token · ${record.sample}`} />
+      ),
+    },
   ];
 
   const issueColumns: ColumnsType<any> = [
@@ -151,6 +168,12 @@ export default function ResultTable({ result, featureCases = [], t2iFeatureCases
       render: (v: string) => v
         ? <Text type="danger" ellipsis={{ tooltip: v }} style={{ fontSize: 12 }}>{v}</Text>
         : <Text type="secondary">—</Text>,
+    },
+    {
+      title: '验证', key: 'curl', width: 80, align: 'center' as const,
+      render: (_: any, record: any) => (
+        <CurlButton report={record.reportRef} checkId={record.checkId} testName={record.testName} />
+      ),
     },
   ];
 

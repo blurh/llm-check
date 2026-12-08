@@ -100,12 +100,12 @@ Extended Thinking 仅在 Claude Sonnet 4+ / Opus 系列可用。若官方 Endpoi
 
 ### 无法启动新测试（429）
 
-已达 `MAX_CONCURRENT_TASKS` 上限（默认 1）。
+已达 `MAX_CONCURRENT_TASKS` 上限（默认 10）。
 
 **解决：**
 - 等待当前测试完成
 - 在历史页取消卡住的任务
-- 提高上限：`MAX_CONCURRENT_TASKS=5 npm start`
+- 提高上限：`MAX_CONCURRENT_TASKS=20 npm start`
 
 ---
 

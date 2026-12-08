@@ -14,7 +14,7 @@ export const featureCases = [
   ['connectivity', '连通性'], ['streaming', '流式输出'], ['image_vision', '图片理解'],
   ['thinking', 'Thinking'], ['tool_call', '工具调用'],
   ['thinking_context', '多轮上下文'], ['tampered_signature', '篡改签名'],
-  ['cache_write', '缓存写入'], ['cache_read_multiround', '缓存读取（多轮）'],
+  ['cache_write', '缓存写入'], ['cache_ttl_5m_1h', '缓存 TTL (5m/1h)'], ['cache_read_multiround', '缓存读取（多轮）'],
   ['message_id_consistency', 'Message ID 前缀一致性'],
   ['rate_probe', 'RPM/TPM 探测'],
   ...t2iFeatureCases,

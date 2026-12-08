@@ -4,7 +4,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { result, skip, unknown, pass, fail, probed, observed, usageDetail } from './_shared.mjs';
+import { result, skip, unknown, pass, fail, probed, observed, usageDetail, applyMshUsage } from './_shared.mjs';
 import { request, requestStream, requestWithHeaders } from '../providers/index.mjs';
 
 const TEST_IMAGE_B64 = 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAI0lEQVR4nGO4Y2REEmKgr4b/uMFAaUDTRqynRzUMdFoiBgEAXI+TgFIzyEQAAAAASUVORK5CYII=';
@@ -37,9 +37,29 @@ export async function runTextTarget({ target, provider, report, onChange, select
         exchange.error = '响应结构与所选协议不符';
       }
     }
+    if (reply) reply.usage = applyMshUsage(reply.usage, exchange.headers);
     report.exchanges.push({
       label, request: structuredClone(payload), response: exchange.body, status: exchange.status,
       durationMs: exchange.durationMs, error: exchange.error, id: reply?.id, usage: reply?.usage,
+      headers: exchange.headers,
+    });
+    onChange();
+    return { ...exchange, reply };
+  }
+
+  async function callWithHeaders(label, history, options = {}) {
+    const payload = provider.request(target, history, options);
+    const exchange = await requestWithHeaders(provider, target, payload);
+    let reply;
+    if (!exchange.error) {
+      try { reply = provider.parse(exchange.body); } catch {
+        exchange.error = '响应结构与所选协议不符';
+      }
+    }
+    report.exchanges.push({
+      label, request: structuredClone(payload), response: exchange.body, status: exchange.status,
+      durationMs: exchange.durationMs, error: exchange.error, id: reply?.id, usage: reply?.usage,
+      headers: exchange.headers,
     });
     onChange();
     return { ...exchange, reply };
@@ -176,6 +196,33 @@ export async function runTextTarget({ target, provider, report, onChange, select
     if (target.provider === 'openai' && usage.cacheWrite + (usage.cacheRead ?? 0) > usage.input)
       return fail(`缓存用量超过总输入。 ${usageDetail(usage)}`);
     return usage.cacheWrite > 0 ? pass(usageDetail(usage)) : fail(`未发生缓存写入。 ${usageDetail(usage)}`);
+  });
+
+  await check('cache_ttl_5m_1h', async () => {
+    // 各协议的 TTL 写入量响应头前缀：Claude 与 Kimi (openai-chat)
+    const ttlHeaderPrefix = {
+      claude: 'anthropic-prompt-caching-write-input-tokens-',
+      'openai-chat': 'msh-usage-cache-write-tokens-',
+    }[target.provider];
+    if (!ttlHeaderPrefix) return skip('此测试检查 Claude / Kimi 的缓存 TTL 响应头');
+    if (target.cache === false) return skip('此模型禁用了缓存测试');
+    const prefix5m = `Reference 5m ${randomUUID()}\n${longText}`;
+    const prefix1h = `Reference 1h ${randomUUID()}\n${longText}`;
+    const { error: err5m, reply: reply5m, headers: headers5m } = await callWithHeaders(
+      'cache_ttl_5m', provider.user('Reply with OK.'), { system: prefix5m, cacheTTL: '5m', max: 1024 },
+    );
+    const { error: err1h, reply: reply1h, headers: headers1h } = await callWithHeaders(
+      'cache_ttl_1h', provider.user('Reply with OK.'), { system: prefix1h, cacheTTL: '1h', max: 1024 },
+    );
+    if (err5m || err1h) return fail(`请求失败：${err5m ?? err1h}`);
+    const header5m = headers5m?.[`${ttlHeaderPrefix}5m`];
+    const header1h = headers1h?.[`${ttlHeaderPrefix}1h`];
+    if (!header5m && !header1h) return unknown('响应头缺少 5m 和 1h 缓存写入量，可能被代理剥离');
+    const write5m = Number(header5m) || 0;
+    const write1h = Number(header1h) || 0;
+    if (write5m > 0 && write1h > 0) return pass(`5m 写入 ${write5m} tokens，1h 写入 ${write1h} tokens`);
+    if (write5m > 0 || write1h > 0) return unknown(`仅一个 TTL 透传：5m=${write5m}, 1h=${write1h}`);
+    return fail('两个 TTL 的缓存写入量均为 0');
   });
 
   await check('cache_read_multiround', async () => {
