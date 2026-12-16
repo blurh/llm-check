@@ -131,13 +131,26 @@ export function parseChannel(channel: any, index: number, providers: any) {
   if (channel.endpoint?.trim()) {
     const userEndpoint = channel.endpoint.trim();
     const defaultEndpoint = providers[channel.provider].endpoint;
-    const defaultPath = new URL(defaultEndpoint.replace('{model}', 'MODEL_PLACEHOLDER')).pathname
-      .replace('MODEL_PLACEHOLDER', '{model}');
+    const PH = 'MODEL_PLACEHOLDER';
+    const defaultPath = new URL(defaultEndpoint.replace('{model}', PH)).pathname;
+    // 默认路径的末段（gemini 取 ':generateContent'），用来判断用户填的是否已经是完整接口地址
+    const lastSeg = defaultPath.split('/').pop() ?? '';
+    const tail = lastSeg.includes(':') ? `:${lastSeg.split(':').pop()}` : lastSeg;
     try {
-      const userUrl = new URL(userEndpoint.replace('{model}', 'MODEL_PLACEHOLDER'));
-      endpoint = (userUrl.pathname === '/' || userUrl.pathname === '')
-        ? `${userUrl.origin}${defaultPath}`
-        : userEndpoint;
+      const userUrl = new URL(userEndpoint.replace('{model}', PH));
+      const userPath = userUrl.pathname.replace(/\/+$/, '');
+      let finalPath = userPath;
+      if (!/:(stream)?generateContent$/i.test(userPath) && !userPath.endsWith(tail)) {
+        // 去掉用户路径末尾与默认路径开头重叠的部分，例如 /proxy/v1 + /v1/chat/completions
+        const userSegs = userPath.split('/').filter(Boolean);
+        const defSegs = defaultPath.split('/').filter(Boolean);
+        let overlap = 0;
+        for (let n = Math.min(userSegs.length, defSegs.length); n > 0; n--) {
+          if (userSegs.slice(-n).join('/') === defSegs.slice(0, n).join('/')) { overlap = n; break; }
+        }
+        finalPath = `${userPath}/${defSegs.slice(overlap).join('/')}`;
+      }
+      endpoint = `${userUrl.origin}${finalPath}${userUrl.search}`.replace(PH, '{model}');
     } catch {
       throw new Error(`${field}的端点 URL 格式无效`);
     }

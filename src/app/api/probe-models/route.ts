@@ -1,50 +1,59 @@
 import { problem, send } from '@/lib/state';
 
+/** 从 Endpoint 提取路径前缀：host/xxx/v1/messages -> /xxx；host/xxx -> /xxx；host -> '' */
+function pathPrefix(u: URL): string {
+  return u.pathname
+    .replace(/\/+$/, '')
+    .replace(/\/v1(beta)?(\/.*)?$/i, '')
+    .replace(/\/(chat\/completions|completions|responses|messages|images\/generations|images\/edits)$/i, '');
+}
+
+/** 候选 base 列表：先保留路径前缀，再回退到 origin（去重） */
+function bases(endpoint: string, defaultBase: string): string[] {
+  if (!endpoint) return [defaultBase];
+  const u = new URL(endpoint);
+  return [...new Set([`${u.origin}${pathPrefix(u)}`, u.origin])];
+}
+
+const parseOpenAI = (body: any): string[] =>
+  (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort();
+
 const PROVIDERS: Record<string, {
-  modelsUrl: (endpoint: string) => string;
+  /** 按优先级排列的候选地址：先带前缀，再回退到 origin */
+  urls: (endpoint: string) => string[];
   headers: (key: string) => Record<string, string>;
   parse: (body: any) => string[];
 }> = {
   claude: {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://api.anthropic.com';
-      return `${base}/v1/models`;
-    },
+    urls: (ep) => bases(ep, 'https://api.anthropic.com').map((b) => `${b}/v1/models`),
     headers: (key) => ({ 'x-api-key': key, 'anthropic-version': '2023-06-01' }),
-    parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort(),
+    parse: parseOpenAI,
   },
   openai: {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://api.openai.com';
-      return `${base}/v1/models`;
-    },
+    urls: (ep) => bases(ep, 'https://api.openai.com').map((b) => `${b}/v1/models`),
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort(),
+    parse: parseOpenAI,
+  },
+  // Chat Completions 兼容接口（Kimi / DeepSeek / 智谱等）：标准 /v1/models，不做模型名过滤
+  'openai-chat': {
+    urls: (ep) => bases(ep, 'https://api.openai.com').map((b) => `${b}/v1/models`),
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    parse: parseOpenAI,
   },
   'openai-legacy': {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://api.openai.com';
-      return `${base}/v1/models`;
-    },
+    urls: (ep) => bases(ep, 'https://api.openai.com').map((b) => `${b}/v1/models`),
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    parse: (body) => (body.data ?? []).map((m: any) => m.id).filter(Boolean).sort(),
+    parse: parseOpenAI,
   },
   'openai-image': {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://api.openai.com';
-      return `${base}/v1/models`;
-    },
+    urls: (ep) => bases(ep, 'https://api.openai.com').map((b) => `${b}/v1/models`),
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    parse: (body) => (body.data ?? [])
-      .map((m: any) => m.id)
-      .filter((id: string) => Boolean(id) && /dall-e|gpt-image/i.test(id))
-      .sort(),
+    parse: (body) => parseOpenAI(body).filter((id) => /dall-e|gpt-image/i.test(id)),
   },
+  // Gemini：每个 base 先 /v1beta/models，不支持再 /v1/models；先带前缀后 origin
   gemini: {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://generativelanguage.googleapis.com';
-      return `${base}/v1beta/models?pageSize=1000`;
-    },
+    urls: (ep) => bases(ep, 'https://generativelanguage.googleapis.com')
+      .flatMap((b) => [`${b}/v1beta/models?pageSize=1000`, `${b}/v1/models?pageSize=1000`]),
     headers: (key) => ({ 'x-goog-api-key': key }),
     parse: (body) => (body.models ?? body.data ?? [])
       .filter((m: any) => !Array.isArray(m.supportedGenerationMethods) ||
@@ -54,10 +63,8 @@ const PROVIDERS: Record<string, {
       .sort(),
   },
   'gemini-image': {
-    modelsUrl: (endpoint) => {
-      const base = endpoint ? new URL(endpoint).origin : 'https://generativelanguage.googleapis.com';
-      return `${base}/v1beta/models?pageSize=1000`;
-    },
+    urls: (ep) => bases(ep, 'https://generativelanguage.googleapis.com')
+      .flatMap((b) => [`${b}/v1beta/models?pageSize=1000`, `${b}/v1/models?pageSize=1000`]),
     headers: (key) => ({ 'x-goog-api-key': key }),
     parse: (body) => (body.models ?? body.data ?? [])
       .filter((m: any) => !Array.isArray(m.supportedGenerationMethods) ||
@@ -79,27 +86,41 @@ export async function POST(request: Request) {
   if (typeof apiKey !== 'string' || !apiKey.trim()) return problem(400, '请填写 API Key');
 
   const cfg = PROVIDERS[provider];
-  let url: string;
+  const ep = endpoint?.trim() ?? '';
+  let urls: string[];
   try {
-    url = cfg.modelsUrl(endpoint?.trim() ?? '');
+    urls = cfg.urls(ep);
   } catch {
     return problem(400, 'Endpoint URL 格式无效');
   }
 
-  let body: any;
-  try {
-    const res = await fetch(url, {
-      headers: { 'content-type': 'application/json', ...cfg.headers(apiKey.trim()) },
-      signal: AbortSignal.timeout(10_000),
-    });
-    const raw = await res.text();
-    try { body = JSON.parse(raw); } catch { body = raw; }
-    if (!res.ok) return problem(res.status, body?.error?.message ?? body?.error ?? `HTTP ${res.status}`);
-  } catch (err: any) {
-    return problem(502, `请求失败: ${err.message}`);
+  let firstError: { status: number; message: string } | null = null;
+  for (const url of urls) {
+    let body: any;
+    let failure: { status: number; message: string } | null = null;
+    try {
+      const res = await fetch(url, {
+        headers: { 'content-type': 'application/json', ...cfg.headers(apiKey.trim()) },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const raw = await res.text();
+      try { body = JSON.parse(raw); } catch { body = raw; }
+      if (!res.ok) {
+        failure = { status: res.status, message: String(body?.error?.message ?? body?.error ?? `HTTP ${res.status}`) };
+      }
+    } catch (err: any) {
+      failure = { status: 502, message: `请求失败: ${err.message}` };
+    }
+
+    if (!failure) {
+      const models = cfg.parse(body);
+      if (models.length) return send(200, { models });
+      failure = { status: 502, message: '未获取到模型列表，接口可能不支持' };
+    }
+    firstError ??= failure;
   }
 
-  const models = cfg.parse(body);
-  if (!models.length) return problem(502, '未获取到模型列表，接口可能不支持');
-  return send(200, { models });
+  return problem(firstError!.status, urls.length > 1
+    ? `${firstError!.message}（已尝试 ${urls.length} 个地址）`
+    : firstError!.message);
 }

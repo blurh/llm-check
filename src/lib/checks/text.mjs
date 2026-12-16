@@ -128,9 +128,24 @@ export async function runTextTarget({ target, provider, report, onChange, select
 
   await check('thinking', async () => {
     if (target.thinking === false) return skip('此模型禁用了 Thinking 测试');
-    const { error, reply } = await call('thinking', provider.user(reasoningPrompt), { thinking: true, max: 4096 });
+    const history = provider.user(reasoningPrompt);
+    // Claude：先强制思考（enabled），这样没有推理信号就不能归因于"模型自己选择不思考"。
+    // 渠道自己配置了 thinking 参数、或非 Claude 协议时，保持原来的请求方式。
+    const canForce = target.provider === 'claude' && target.thinking == null;
+    let forced = canForce;
+    let attempt = await call('thinking', history, { thinking: true, thinkingMode: canForce ? 'enabled' : undefined, max: 4096 });
+    if (forced && attempt.error && [400, 422].includes(attempt.status)) {
+      // 上游不接受强制模式（部分新模型只支持自适应）：回退到自适应重试
+      forced = false;
+      attempt = await call('thinking_fallback_adaptive', history, { thinking: true, max: 4096 });
+    }
+    const { error, reply } = attempt;
     if (error) return fail(error);
-    return reply.thinking ? pass(usageDetail(reply.usage)) : unknown('未观察到推理块或推理 token');
+    const mode = forced ? '强制思考' : (canForce ? '自适应（强制模式不被接受，已回退）' : '自适应');
+    if (reply.thinking) return pass(`${mode} · ${usageDetail(reply.usage)}`);
+    // 强制思考却没有任何推理信号：不是模型选择不思考，而是上游不支持或把推理剥离了
+    if (forced) return fail('已强制开启思考，响应仍无推理块且 thinking_tokens 为 0，上游可能不支持或剥离了推理');
+    return unknown(`${mode} 下未观察到推理块或推理 token，无法区分"模型选择不思考"与"上游不支持"`);
   });
 
   await check('tool_call', async () => {

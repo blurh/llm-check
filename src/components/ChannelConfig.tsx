@@ -28,6 +28,7 @@ export default function ChannelConfig({
   const [fetchedModels, setFetchedModels] = useState<Set<string>>(new Set());
   const [fetchedGroups, setFetchedGroups] = useState<{ matched: string[]; other: string[] } | null>(null);
   const [loadingModels, setLoadingModels] = useState(false);
+  const [search, setSearch] = useState('');
   const [msgApi, contextHolder] = message.useMessage();
 
   useEffect(() => {
@@ -127,7 +128,11 @@ export default function ChannelConfig({
         <Form.Item label="模型" style={{ marginBottom: 8 }}>
           <div style={{ display: 'flex', gap: 0 }}>
             {(() => {
-              const presetOptions = models.filter(m => !fetchedModels.has(m)).map(m => ({ label: m as React.ReactNode, value: m }));
+              const kw = search.trim().toLowerCase();
+              const hit = (m: string) => !kw || m.toLowerCase().includes(kw);
+              const allKnown = new Set([...models, ...fetchedModels].map(m => m.toLowerCase()));
+              const uniq = (arr: string[]) => [...new Set(arr)];
+              const presetOptions = models.filter(m => !fetchedModels.has(m) && hit(m)).map(m => ({ label: m as React.ReactNode, value: m }));
               const mkOption = (m: string, tag?: React.ReactNode) => ({
                 label: (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }} title={m}>
@@ -140,12 +145,12 @@ export default function ChannelConfig({
               const groupedOptions = fetchedGroups ? [
                 ...(fetchedGroups.matched.length > 0 ? [{
                   label: <span style={{ fontSize: 11, color: '#888' }}>符合协议</span> as React.ReactNode,
-                  options: [...fetchedGroups.matched].sort((a, b) => a.localeCompare(b)).map(m =>
+                  options: uniq(fetchedGroups.matched).filter(hit).sort((a, b) => a.localeCompare(b)).map(m =>
                     mkOption(m, <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span>)),
                 }] : []),
                 ...(fetchedGroups.other.length > 0 ? [{
                   label: <span style={{ fontSize: 11, color: '#faad14' }}>命名不符合协议</span> as React.ReactNode,
-                  options: [...fetchedGroups.other].sort((a, b) => a.localeCompare(b)).map(m =>
+                  options: uniq(fetchedGroups.other).filter(hit).sort((a, b) => a.localeCompare(b)).map(m =>
                     mkOption(m, <span style={{ color: '#faad14', fontSize: 11, flexShrink: 0 }}>API</span>)),
                 }] : []),
                 ...(presetOptions.length > 0 ? [{
@@ -153,17 +158,50 @@ export default function ChannelConfig({
                   options: presetOptions,
                 }] : []),
               ] : null;
+              const hasSelection = channel.models && channel.models.length > 0;
               return (
                 <Select
-                  mode="tags"
+                  mode="multiple"
+                  optionLabelProp="value"
+                  autoClearSearchValue
                   value={channel.models}
                   onChange={(value: string[]) => onChange(index, { ...channel, models: value })}
-                  options={(groupedOptions ?? models.map(m => mkOption(m,
-                    fetchedModels.has(m) ? <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span> : undefined))) as any}
+                  options={([
+                    ...(kw && !allKnown.has(kw) && !(channel.models ?? []).some(x => x.toLowerCase() === kw)
+                      ? [{ label: <span>使用 <b>{search.trim()}</b></span> as React.ReactNode, value: search.trim() }] : []),
+                    ...((groupedOptions ?? models.filter(hit).map(m => mkOption(m,
+                    fetchedModels.has(m) ? <span style={{ color: '#aaa', fontSize: 11, flexShrink: 0 }}>API</span> : undefined))) as any[]),
+                  ]) as any}
+                  dropdownRender={(menu) => (
+                    <>
+                      {menu}
+                      {hasSelection && !kw && (
+                        <div
+                          style={{
+                            borderTop: '1px solid #d9d9d9',
+                            padding: '8px 12px',
+                            color: '#ff4d4f',
+                            textAlign: 'center',
+                            cursor: 'pointer',
+                            background: '#fff',
+                          }}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            onChange(index, { ...channel, models: [] });
+                            setSearch('');
+                          }}
+                        >
+                          清空全部（已选 {channel.models.length} 个）
+                        </div>
+                      )}
+                    </>
+                  )}
                   placeholder="选择或输入模型 ID，回车确认"
-                  filterOption={(input, option) =>
-                    (option?.value as string)?.toLowerCase().includes(input.toLowerCase())
-                  }
+                  filterOption={false}
+                  searchValue={search}
+                  onSearch={setSearch}
+                  onBlur={() => setSearch('')}
+                  onSelect={() => setSearch('')}
                   style={{ flex: 1, minWidth: 0, borderRadius: '6px 0 0 6px' }}
                 />
               );

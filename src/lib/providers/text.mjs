@@ -26,12 +26,15 @@ export const claude = {
       { type: 'text', text },
     ]}];
   },
-  request(target, history, { thinking, useTools, system, max = 512, cacheTTL }) {
+  request(target, history, { thinking, thinkingMode, useTools, system, max = 512, cacheTTL }) {
     const ttl = cacheTTL === '1h' ? '1h' : '5m';
+    // thinkingMode: 'enabled' 强制思考（budget_tokens 必须小于 max_tokens，且不低于 1024）；默认自适应
+    const forced = { type: 'enabled', budget_tokens: Math.max(1024, Math.min(2048, max - 1)) };
+    const fallbackThinking = thinkingMode === 'enabled' ? forced : { type: 'adaptive' };
     return {
       model: target.model, messages: history, max_tokens: max,
       ...(system && { system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl } }] }),
-      ...(thinking && { thinking: configuredThinking(target, { type: 'adaptive' }) }),
+      ...(thinking && { thinking: configuredThinking(target, fallbackThinking) }),
       ...(useTools && { tools: tools.map(({ parameters, ...tool }) => ({ ...tool, input_schema: parameters })) }),
     };
   },
@@ -39,10 +42,9 @@ export const claude = {
     const blocks = body.content ?? [];
     const usage = body.usage ?? {};
     const hasThinkingBlock = blocks.some(part => ['thinking', 'redacted_thinking'].includes(part.type));
-    const hasThinkingTokens = (
-      (typeof usage.thinking_tokens === 'number' && usage.thinking_tokens > 0) ||
-      (typeof usage.extended_thinking_tokens === 'number' && usage.extended_thinking_tokens > 0)
-    );
+    // 推理 token 计数可能出现在三个位置，任一 > 0 即视为有推理信号
+    const thinkingTokens = usage.thinking_tokens ?? usage.extended_thinking_tokens ?? usage.output_tokens_details?.thinking_tokens;
+    const hasThinkingTokens = typeof thinkingTokens === 'number' && thinkingTokens > 0;
     return {
       id: body.id, text: partsText(blocks, part => part.type === 'text'),
       thinking: hasThinkingBlock || hasThinkingTokens,
@@ -53,7 +55,7 @@ export const claude = {
         output: usage.output_tokens,
         cacheWrite: usage.cache_creation_input_tokens,
         cacheRead: usage.cache_read_input_tokens,
-        thinking: usage.thinking_tokens ?? usage.extended_thinking_tokens,
+        thinking: thinkingTokens,
       },
     };
   },
