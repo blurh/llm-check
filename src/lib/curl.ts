@@ -29,6 +29,14 @@ export function pickExchanges(report: any, checkId: string): any[] {
   return (failed.length ? failed : matched.slice(-1)).slice(0, MAX_EXCHANGES);
 }
 
+/** 该测试项对应请求的 ID（响应头 x-oneapi-request-id）；失败项优先，和 curl 导出选中的请求一致 */
+export function requestIds(report: any, checkId: string): string[] {
+  const ids = pickExchanges(report, checkId)
+    .map((ex: any) => ex?.requestId)
+    .filter((id: unknown): id is string => typeof id === 'string' && id.length > 0);
+  return [...new Set(ids)];
+}
+
 const shellSingleQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 const shellDoubleQuote = (s: string) => s.replace(/(["\\`])/g, '\\$1'); // 不转义 $，让 $API_KEY 展开
 

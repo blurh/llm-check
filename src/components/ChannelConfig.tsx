@@ -59,7 +59,6 @@ export default function ChannelConfig({
     onChange(index, {
       ...channel,
       provider: value,
-      models: presets.slice(0, 1),
     });
   };
 

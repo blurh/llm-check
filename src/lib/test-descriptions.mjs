@@ -89,6 +89,14 @@ export const testDescriptions = {
     risk: '此测试会主动触发限流，消耗 API 配额，建议仅在代理渠道或测试账号上使用',
   },
 
+  // Video generation tests
+  video_basic: {
+    name: '生成连通测试',
+    purpose: '验证视频生成端点可用：能创建任务、轮询到完成并返回视频地址',
+    what: '提交一个 5 秒的文生视频任务，每 10 秒轮询一次任务状态，最长等待 10 分钟；状态为成功且返回视频地址才算通过',
+    risk: '创建或轮询失败、任务失败或超时，意味着该渠道的视频生成不可用；此测试会真实生成视频并消耗额度',
+  },
+
   // Text-to-image tests
   t2i_basic: {
     name: '生成连通测试',

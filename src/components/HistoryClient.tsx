@@ -44,6 +44,7 @@ export default function HistoryClient() {
   const router = useRouter();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pageSize, setPageSize] = useState(20);
   const [msgApi, contextHolder] = message.useMessage();
 
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -213,7 +214,12 @@ export default function HistoryClient() {
             dataSource={data}
             rowKey="id"
             loading={loading}
-            pagination={{ pageSize: 20, showSizeChanger: true, showTotal: (t) => `共 ${t} 条` }}
+            pagination={{
+              pageSize,
+              showSizeChanger: true,
+              onChange: (_page, size) => setPageSize(size),
+              showTotal: (t) => `共 ${t} 条`,
+            }}
             bordered
             size="small"
           />

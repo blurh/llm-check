@@ -3,7 +3,7 @@ export interface ProtocolConfig {
   name: string;
   models: string[];
   modelPrefixes: string[];
-  type?: 'text' | 'image';
+  type?: 'text' | 'image' | 'video';
 }
 
 /**
@@ -80,6 +80,37 @@ const protocols: ProtocolConfig[] = [
     models: [
       "gpt-4",
       "gpt-4-32k",
+    ],
+  },
+  {
+    id: "seedance-ark",
+    name: "Seedance (火山方舟)",
+    type: "video",
+    modelPrefixes: ["doubao-seedance-", "seedance-"],
+    models: [
+      "doubao-seedance-2-5-260628",
+      "doubao-seedance-2-0-260628",
+    ],
+  },
+  {
+    id: "seedance-byteplus",
+    name: "Seedance (BytePlus)",
+    type: "video",
+    modelPrefixes: ["dreamina-seedance-", "seedance-"],
+    models: [
+      "dreamina-seedance-2-5-260628",
+      "dreamina-seedance-2-0-260628",
+    ],
+  },
+  {
+    id: "seedance",
+    name: "Seedance (中转站)",
+    type: "video",
+    modelPrefixes: ["seedance-"],
+    models: [
+      "seedance-2.5",
+      "seedance-2.0",
+      "seedance-2.0-fast",
     ],
   },
 ];

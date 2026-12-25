@@ -8,6 +8,7 @@
 import { providers, providerModalities } from '../providers/index.mjs';
 import { runTextTarget, tokenSamples } from './text.mjs';
 import { runImageTarget, t2iFeatureCases } from './image.mjs';
+import { runVideoTarget, videoFeatureCases } from './video.mjs';
 import { compareTokens } from './compare.mjs';
 
 export const featureCases = [
@@ -18,14 +19,16 @@ export const featureCases = [
   ['message_id_consistency', 'Message ID 前缀一致性'],
   ['rate_probe', 'RPM/TPM 探测'],
   ...t2iFeatureCases,
+  ...videoFeatureCases,
 ];
 
-export const defaultOffCases = new Set(['rate_probe', 't2i_quality_effect']);
+export const defaultOffCases = new Set(['rate_probe', 't2i_quality_effect', 'cache_ttl_5m_1h']);
 export const tokenCases = tokenSamples.map(([sample, label]) => [`token_${sample}`, label]);
 
 const modalityRunners = {
   text: runTextTarget,
   image: runImageTarget,
+  video: runVideoTarget,
 };
 
 export async function runTarget(target, selectedTests, report, onChange, cancelSignal = { cancelled: false }) {
@@ -45,4 +48,4 @@ export async function runTarget(target, selectedTests, report, onChange, cancelS
   onChange();
 }
 
-export { compareTokens, t2iFeatureCases };
+export { compareTokens, t2iFeatureCases, videoFeatureCases };

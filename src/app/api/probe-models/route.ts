@@ -4,8 +4,8 @@ import { problem, send } from '@/lib/state';
 function pathPrefix(u: URL): string {
   return u.pathname
     .replace(/\/+$/, '')
-    .replace(/\/v1(beta)?(\/.*)?$/i, '')
-    .replace(/\/(chat\/completions|completions|responses|messages|images\/generations|images\/edits)$/i, '');
+    .replace(/\/v(1beta|\d+)(\/.*)?$/i, '')
+    .replace(/\/(chat\/completions|completions|responses|messages|images\/generations|images\/edits|contents\/generations\/tasks|videos\/generations)$/i, '');
 }
 
 /** 候选 base 列表：先保留路径前缀，再回退到 origin（去重） */
@@ -45,10 +45,30 @@ const PROVIDERS: Record<string, {
     headers: (key) => ({ authorization: `Bearer ${key}` }),
     parse: parseOpenAI,
   },
+  // 不在服务端按名称过滤：中转站的图像模型常用自定义名称，过滤后会变成空列表；
+  // 前端会按 dall-e / gpt-image 前缀分到"符合协议"/"命名不符合协议"两组
   'openai-image': {
     urls: (ep) => bases(ep, 'https://api.openai.com').map((b) => `${b}/v1/models`),
     headers: (key) => ({ authorization: `Bearer ${key}` }),
-    parse: (body) => parseOpenAI(body).filter((id) => /dall-e|gpt-image/i.test(id)),
+    parse: parseOpenAI,
+  },
+  // Seedance 视频协议：同样走 /v1/models；火山方舟官方是 /api/v3/models，作为每个 base 的备选
+  'seedance-ark': {
+    urls: (ep) => bases(ep, 'https://ark.cn-beijing.volces.com/api/v3')
+      .flatMap((b) => [`${b}/v1/models`, `${b}/v3/models`]),
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    parse: parseOpenAI,
+  },
+  'seedance-byteplus': {
+    urls: (ep) => bases(ep, 'https://ark.ap-southeast.bytepluses.com/api/v3')
+      .flatMap((b) => [`${b}/v1/models`, `${b}/v3/models`]),
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    parse: parseOpenAI,
+  },
+  seedance: {
+    urls: (ep) => bases(ep, 'https://seedancee.com/api').map((b) => `${b}/v1/models`),
+    headers: (key) => ({ authorization: `Bearer ${key}` }),
+    parse: parseOpenAI,
   },
   // Gemini：每个 base 先 /v1beta/models，不支持再 /v1/models；先带前缀后 origin
   gemini: {

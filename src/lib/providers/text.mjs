@@ -188,14 +188,12 @@ export const openaiChat = {
     ]}];
   },
   request(target, history, { thinking, useTools, system, max = 512, cacheTTL }) {
-    // cacheTTL 仅用于 Kimi 等支持缓存 TTL 的兼容渠道；参数写法为假设（Anthropic 风格），以官方文档为准
-    const systemContent = cacheTTL
-      ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: cacheTTL } }]
-      : system;
-    const messages = system ? [{ role: 'system', content: systemContent }, ...history] : history;
+    // cacheTTL 仅用于 Kimi：按官方文档在请求体顶层传 prompt_cache_options，省略时默认 5m
+    const messages = system ? [{ role: 'system', content: system }, ...history] : history;
     return {
       model: target.model,
       messages,
+      ...(cacheTTL && { prompt_cache_options: { mode: 'implicit', ttl: cacheTTL } }),
       max_completion_tokens: max,
       stream_options: { include_usage: true },
       ...(thinking && { reasoning_effort: configuredThinking(target, 'max') }),

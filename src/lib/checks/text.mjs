@@ -41,7 +41,7 @@ export async function runTextTarget({ target, provider, report, onChange, select
     report.exchanges.push({
       label, request: structuredClone(payload), response: exchange.body, status: exchange.status,
       durationMs: exchange.durationMs, error: exchange.error, id: reply?.id, usage: reply?.usage,
-      headers: exchange.headers,
+      headers: exchange.headers, requestId: exchange.requestId,
     });
     onChange();
     return { ...exchange, reply };
@@ -59,7 +59,7 @@ export async function runTextTarget({ target, provider, report, onChange, select
     report.exchanges.push({
       label, request: structuredClone(payload), response: exchange.body, status: exchange.status,
       durationMs: exchange.durationMs, error: exchange.error, id: reply?.id, usage: reply?.usage,
-      headers: exchange.headers,
+      headers: exchange.headers, requestId: exchange.requestId,
     });
     onChange();
     return { ...exchange, reply };
@@ -100,10 +100,10 @@ export async function runTextTarget({ target, provider, report, onChange, select
     const payload = provider.request(target, provider.user('Reply with a short greeting.'), { max: 256 });
     const streamPayload = provider.streamPayload(payload);
     const streamTarget = { ...target, endpoint: provider.streamEndpoint(target.endpoint) };
-    const { error, firstChunkMs, durationMs, chunks } = await requestStream(provider, streamTarget, streamPayload);
+    const { error, firstChunkMs, durationMs, chunks, requestId } = await requestStream(provider, streamTarget, streamPayload);
     report.exchanges.push({
       label: 'streaming', request: structuredClone(streamPayload),
-      response: { chunkCount: chunks.length }, status: error ? null : 200, durationMs, error,
+      response: { chunkCount: chunks.length }, status: error ? null : 200, durationMs, error, requestId,
     });
     onChange();
     if (error) return fail(error);
@@ -255,6 +255,11 @@ export async function runTextTarget({ target, provider, report, onChange, select
     }
     const detail = `命中 ${hits}/5 轮，${observedRounds}/5 轮提供读取计数。预热轮不计入`;
     if (hits === 5) return pass(detail);
+    // Kimi (openai-chat) 的缓存读取只能看响应体的 prompt_tokens_details.cached_tokens，
+    // 缺失即视为未透传缓存读取信息，判失败；其他协议缺失仍判无法判定
+    const missingIsFail = target.provider === 'openai-chat';
+    if (observedRounds < 5 && missingIsFail)
+      return fail(`${detail}。响应体缺少 prompt_tokens_details.cached_tokens，未提供缓存读取信息`);
     return observedRounds === 5 ? fail(detail) : unknown(detail);
   });
 

@@ -74,7 +74,7 @@ export default function HomeClient() {
         const cfg = await getConfig();
         setConfig(cfg);
         const allTests = [
-          ...(cfg.textFeatureCases ?? cfg.featureCases.filter(([id]: [string, string]) => !id.startsWith('t2i_'))).map(([id]: [string, string]) => id),
+          ...(cfg.textFeatureCases ?? cfg.featureCases.filter(([id]: [string, string]) => !id.startsWith('t2i_') && !id.startsWith('video_'))).map(([id]: [string, string]) => id),
           ...cfg.tokenCases.map(([id]: [string, string]) => id),
         ];
         const offByDefault = new Set(cfg.defaultOffCases ?? []);
@@ -389,6 +389,7 @@ export default function HomeClient() {
                 result={result}
                 featureCases={config.featureCases}
                 t2iFeatureCases={config.t2iFeatureCases}
+                videoFeatureCases={config.videoFeatureCases}
                 testDescriptions={config.testDescriptions}
               />
               )}

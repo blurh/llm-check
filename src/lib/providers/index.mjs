@@ -6,6 +6,7 @@
 import * as http from './_http.mjs';
 import { claude, gemini, openai, openaiChat } from './text.mjs';
 import { openaiImage, geminiImage } from './image.mjs';
+import { seedanceArk, seedanceByteplus, seedance } from './video.mjs';
 
 export const providers = {
   claude,
@@ -15,6 +16,9 @@ export const providers = {
   'openai-legacy': openai,
   'openai-image': openaiImage,
   'gemini-image': geminiImage,
+  'seedance-ark': seedanceArk,
+  'seedance-byteplus': seedanceByteplus,
+  'seedance': seedance,
 };
 
 export const providerModalities = {
@@ -25,6 +29,9 @@ export const providerModalities = {
   'openai-legacy': 'text',
   'openai-image': 'image',
   'gemini-image': 'image',
+  'seedance-ark': 'video',
+  'seedance-byteplus': 'video',
+  'seedance': 'video',
 };
 
 export const { request, requestStream, requestWithHeaders } = http;
